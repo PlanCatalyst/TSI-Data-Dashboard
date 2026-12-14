@@ -1,0 +1,252 @@
+# Indicator outlooks (forecasting module)
+
+Status: draft
+Updated: 2026-11-27
+Related: `docs/data-contract.md` §2 and §8, `src/forecasting/`, `src/projections/`,
+`projections/process_data.py`, `dashboard/src/data/contract/projections.ts`
+
+## Problem
+
+Consultants use the engine to decide where effort is most needed over the next few years. Every
+page shows where a country has been, and none shows where it is heading. A forecast engine exists
+(ARIMA intervals and quality gates, merged 2026-09-15), but it has never published, it reads only 10
+World Bank input series, so 27 of the 28 scored indicators have no forecast path, and a backtest on
+the 2026-11-03 payload found its stated 95% band contained the later value 86% of the time. The
+module below makes every eligible indicator carry a three-year outlook with a tested probability,
+shows it on every page, and explains the method on the About page.
+
+| Field | |
+|---|---|
+| Who | Consultants comparing countries for programme planning; the About page also serves anyone checking the method |
+| Problem | No forward view on any page. The existing engine covers 1 of 28 indicators and its band is too narrow (86% hit rate for a stated 95%) |
+| When | Choosing between countries, or preparing a country briefing |
+| Job | For a country and indicator: the likely direction over three years, how sure the estimate is, and a sentence that can be repeated in a briefing |
+| User benefit | A forward view whose stated probabilities were tested against past data |
+| Business benefit | Meets the forecasting requirement with a method that can be published and checked |
+
+## Scope
+
+| In | Out |
+|---|---|
+| Forecasts for all 32 published indicator series where the gates pass | Pillar and overall outlooks (phase 2: run calibrated draws through the pillar averaging) |
+| Three-year outlook to a single outlook year | Horizons beyond three years after the latest data year |
+| Calibrated 80% band per indicator and horizon | Models with covariates, cross-country pooling or model selection per series |
+| Outlook probabilities and labels | Scenarios, what-if controls, user-adjustable model settings |
+| Per-indicator publish test, held-back state | Per-reason unavailable copy (contract §8 keeps one string) |
+| Map outlook view, country panel, Explore column, Compare rows | Event prediction of any kind |
+| About section "How we forecast", glossary terms, decisions | |
+| Public payload change, private forecast archive, refresh scorecard | |
+| Track record from the second refresh onward | |
+
+Before: no page shows a forecast; the About page says projections are off.
+After: the map can switch to an outlook view for any indicator; every indicator chart in the country
+panel shows the band and an outlook chip; Explore sorts by expected change; Compare shows the
+outlook per indicator; the About page explains the model, the band, the labels and the test.
+
+## Success
+
+| Metric | Type | Today | Target | Where it is measured |
+|---|---|---|---|---|
+| Share of later-observed values inside the published 80% band (track record) | primary | none published | 75% to 85% | Refresh scorecard, from the second refresh after release |
+| Indicators published (of 28 scored) | secondary | 1 | at least 18 | `meta.projections.indicators` |
+| Backtest hit rate of the 80% band, held-out half | secondary | 74% (model as built) | 75% to 85% per published indicator | Refresh scorecard |
+| Clicks from the map to an indicator's outlook for a country | secondary | not possible | 2 or fewer | Manual task check at release review |
+
+## Risks
+
+| Risk | Kind | Mitigation |
+|---|---|---|
+| Readers treat the median line as a prediction of events | business | Labels lead with probability words, the band is always drawn, the About section states the limits |
+| The model is momentum only and flattens out; gain over "no change" is about 6% overall | technical | Publish test per indicator; the About page states it; the track record shows real performance |
+| Most outlooks on noisy indicators read "Uncertain" (2,103 of 3,801 simulated series) | business | Shown as a real result with its share in the legend; the About page explains why |
+| Source revisions change history after a forecast is published | technical | Archive every run's forecasts; the scorecard compares against the values as later published |
+| Maternal mortality fails calibration (48% hit rate on the 95% band) | technical | Held back by the publish test until it passes |
+| Larger payload slows the first load | technical | Outlook file is fetched only when an outlook surface is opened; served gzip-compressed |
+
+## Requirements (build)
+
+### Method
+
+All values come from `src/config/settings.yaml` under a new `forecast:` block. Defaults below.
+
+| Step | Rule | Setting (default) |
+|---|---|---|
+| Input series | The raw value the scorer reads for each indicator, after cleaning and unit harmonisation, before scoring | |
+| Eligibility | Existing gates in `src/projections/quality_gates.py` (8 observations, 8-year span, last value at most 3 years old, at most 40% gaps, not flat) | unchanged |
+| Outlook year | Latest year in `meta.years` plus 3. A series whose horizon to the outlook year exceeds 4 years is unavailable | `horizon_years: 3`, `max_horizon: 4` |
+| Model | ARIMA(1,1,0), no constant, maximum likelihood (statsmodels), one fit per country and series | `model: arima_1_1_0` |
+| Band | Model predictive standard deviation times calibration factor k(indicator, horizon), at the 80% level | `band_level: 0.80` |
+| Calibration | Rolling-origin backtest each refresh: hold out the last 4 observations of each series, fit on the rest, take k as the 80th percentile of absolute standardised error divided by 1.2816. Per indicator when it has at least 200 checks at that horizon, else pooled across indicators | `calibration_min_checks: 200` |
+| Score space | Forecast median and band in raw units, then scored with the same scorer and parameters as the latest year. Scorers are monotone, so quantiles map to quantiles. Orientation still flips only at the publish boundary | |
+| Probabilities | From 2,000 seeded draws of the calibrated predictive distribution, scored: P(better) = share at least `material_change` points above the latest score, P(worse) = share at least that far below, P(steady) = the rest | `material_change: 2`, `draws: 2000`, fixed seed |
+| Label | Improving, Steady or Worsening when that probability is at least `likely_threshold`; otherwise Uncertain | `likely_threshold: 0.66` |
+| Publish test | An indicator is published only when its held-out 80% hit rate is within 5 points of 80% and its error is no more than 10% worse than "no change". Otherwise it is held back | `hit_rate_tolerance: 0.05`, `max_error_vs_no_change: 0.10` |
+
+Held-out means calibration factors are fitted on one half of the countries and tested on the other,
+then the halves swap.
+
+Acceptance criteria:
+- [ ] A series with 7 observations produces an unavailable record with `insufficient_observations` in the pipeline log and the shared unavailable copy in the UI.
+- [ ] A series whose last observation is 2020 when the latest data year is 2024 is unavailable (horizon 7 exceeds 4).
+- [ ] For a published indicator, the scorecard shows a held-out 80% hit rate between 75% and 85%.
+- [ ] Maternal mortality is held back when its held-out hit rate is outside 75% to 85%, and the scorecard says which test failed.
+- [ ] Re-running the forecast stage on the same inputs produces byte-identical probabilities (fixed seed).
+- [ ] An indicator pinned at a score of 100 whose raw value still rises produces a forecast band, not `no_signal`.
+- [ ] P(better) + P(steady) + P(worse) equals 1 within 0.001 for every published series.
+
+### Data and storage
+
+Public payload (read by the frontend, invariant 1):
+
+- `/v1/projections.json` replaces the §8 row array, which has never been published, with an object
+  keyed like `timeseries.json`: `series[iso3][indicator] = {status, lastYear, lastValue, years[],
+  value[], lo[], hi[], p: {better, steady, worse}, outlook}`. `status` is `forecast`,
+  `unavailable` or `held_back`. Every key is present on every record; absent values are `null`
+  (invariant 3). Values are scores, `higher_is_better`, rounded to 1 decimal.
+- `meta.projections` gains `outlookYear`, `lastObservedYear`, `horizonYears`, `bandLevel`,
+  `materialChange`, `likelyThreshold`, `model`, `calibratedRunId`, and
+  `indicators[key] = {status, hitRate, errorVsNoChange, checks, trackRecord}`.
+- This is an additive change to `meta.json` and a shape change to a file with no consumer, so it is a
+  minor bump to `schemaVersion` 1.2.0. `docs/data-contract.md` §8 is rewritten first, then the
+  publisher, then the frontend (invariant 6).
+- Publish order stays: `projections.json` before `meta.json`. The file is uploaded gzip-compressed
+  with `Content-Encoding: gzip`.
+
+Private (never read by the frontend):
+
+- Each run writes its full forecast records, calibration factors and scorecard into the raw data
+  store snapshot for that run (`data/store/<runId>/forecasts/`) and to the private pipeline sources
+  container under `archive/forecasts/<runId>/`.
+- The scorecard (`scorecard.csv`) has one row per indicator: checks, hit rate, error vs "no change",
+  calibration factor per horizon, publish decision and failed test.
+- Track record: from the second run onward, the scorecard also compares the archived forecasts from
+  the previous run against values now observed, per indicator.
+
+Acceptance criteria:
+- [ ] `projections.json` for the 2026-11-03 inputs is under 1.2 MB uncompressed and under 300 KB compressed.
+- [ ] `validate_payload` rejects a record where `lo > value`, a `forecast` record with a null band, or an `unavailable` record with a numeric value, and the upload aborts.
+- [ ] After a run, the archive folder for that run holds the forecast records and `scorecard.csv`.
+- [ ] No frontend code path requests anything outside `/v1/`.
+
+### Pipeline
+
+- Stage order: fetch, clean, score, forecast (fit, calibrate, test, score the bands), validate,
+  publish.
+- `runtime.run_forecasts` defaults to `true` after release.
+- A failure inside the forecast stage does not block the historical refresh: the run publishes with
+  `meta.projections.enabled: false`, and the last log line says `forecasts not published: <stage>
+  <reason>`.
+- Runtime budget: under 10 minutes for the forecast stage inside the 3-hour job (about 14,000 fits).
+
+Acceptance criteria:
+- [ ] With the forecast stage forced to raise, the run still publishes `/v1/` historical files, `meta.projections.enabled` is `false`, and the final log line names the forecast stage.
+- [ ] The refresh log prints the scorecard table before the completion line.
+
+### Map: outlook view
+
+- A segmented control above the map switches between Scores (today's view) and Outlook.
+- Outlook view adds an indicator picker grouped by pillar. Default: the last indicator picked in the
+  session, else the first indicator in display order.
+- Fill by outlook label: Improving, Steady, Worsening use the outlook colour tokens; Uncertain uses a
+  hatch over the null fill; no forecast uses the null fill. The legend names each class with its
+  country count and states "Expected change in score, <lastObservedYear> to <outlookYear>".
+- Tooltip: country, label, the three probabilities, latest score and outlook-year median with band.
+- A held-back indicator stays in the picker, marked "Not forecast"; picking it shows every country in
+  the null fill and a legend line explaining why, with a link to the About section.
+- When `meta.projections.enabled` is false, the Outlook segment is disabled with the note "Forecasts
+  are not available in this release" (it is not removed).
+- Clicking a country opens the same panel as Scores view, scrolled to the picked indicator.
+
+Acceptance criteria:
+- [ ] Switching between Scores and Outlook keeps the map position, zoom and selected country.
+- [ ] With u5mr picked, the legend counts add up to the number of countries drawn.
+- [ ] Uncertain countries are distinguishable from Steady countries in greyscale.
+- [ ] With projections disabled, the Outlook segment is visible, disabled and has the note.
+
+### Country panel
+
+- Each indicator mini chart draws the 80% band and dashed median to the outlook year, and an outlook
+  chip (label and the leading probability) beside the latest value.
+- The pillar trend chart drops forecast bands until pillar outlooks ship. The current pillar band is
+  the mean of indicator bounds, which is not a valid band for a mean.
+- Explainer text changes from "95% uncertainty" and "eligible World Bank indicators" to the 80% band
+  wording, with a link to the About section.
+
+Acceptance criteria:
+- [ ] For a country with a held-back indicator, that chart shows history only and the line "This indicator is not forecast", linking to the About section.
+- [ ] The pillar trend chart draws no band.
+
+### Explore
+
+- New Outlook columns after Trend: label chip, the leading chance (better, steady or worse), and
+  expected change to the outlook year.
+- The column sorts by expected change (outlook-year median minus latest score). Unavailable and held
+  back sort last in both directions, like nulls today.
+- The column follows the indicator picker in the side column; without one picked, it uses the
+  indicator chosen on the map in this session, else the first in display order.
+
+Acceptance criteria:
+- [ ] Sorting the Outlook column ascending lists the largest expected declines first, with no-forecast rows last.
+
+### Compare
+
+- Under the pillar trend grid, an outlook table: one row per indicator, one column per selected
+  country, each cell a label chip and leading probability.
+
+Acceptance criteria:
+- [ ] With 5 countries selected at 400 px width, the table scrolls horizontally inside its container and the page does not.
+
+### About: "How we forecast"
+
+- New section `forecasting`, placed after `missing-data`. Blocks: the model in four steps, the band
+  and how it is calibrated, what each label means, the publish test, the track record, what the
+  method cannot do.
+- Visual: the interactive explainer (pick an example series, move the momentum value, show the band
+  as built and calibrated), the label scale, and the per-indicator table from
+  `meta.projections.indicators`.
+- Glossary adds Outlook, Outlook year, Forecast band, Calibration, Material change, Held back, Track
+  record.
+- The `projections-off` decision and the "Why projections are off" detail block are replaced by
+  method decisions written as system facts.
+- Every number in the section comes from `meta.projections`; none is typed into the content files.
+
+Acceptance criteria:
+- [ ] `npm run check:about` passes with the new section.
+- [ ] Changing `likely_threshold` in settings and re-running changes the threshold shown in the About section with no content edit.
+
+### States
+
+| State | Where | What the user sees |
+|---|---|---|
+| Loading | Any outlook surface on first open | Reserved space at final size with the loading pattern |
+| Disabled release | All | Outlook controls disabled with the release note |
+| Held back indicator | Picker, charts, Explore, Compare | "Not forecast" with an About link |
+| Unavailable series | One country and indicator | "Forecast unavailable due to insufficient information." |
+| Uncertain | Map, chips | Hatch fill, "Uncertain" chip with the leading probability |
+| Fetch error | Any outlook surface | Scores keep working; outlook shows the error state with retry |
+
+### Non-functional (build)
+
+- Performance: first map load unchanged; outlook view ready within 1 s of the file arriving on a
+  mid-range laptop.
+- Failure: the historical dashboard works when `projections.json` fails to load.
+- Accessibility: WCAG 2.2 AA; label text alongside every colour; hatch for Uncertain; the map
+  outlook has a table alternative.
+- Security and data: public aggregate country statistics only; no personal data. The archive lives
+  in the private container with the same access as the ND-GAIN sources.
+
+## Launch and rollback (build)
+
+| | |
+|---|---|
+| Release | All users, behind `runtime.run_forecasts` and `meta.projections.enabled` |
+| Depends on | Contract §8 rewrite first; refresh job provisioned for the track record |
+| Rollback | Set `runtime.run_forecasts: false` and re-run; the frontend hides outlook surfaces. Archived forecasts stay in the private container |
+| Measured after | Scorecard on each refresh; track record from the second refresh |
+
+## Settled choices
+
+| Choice | Value | Reason | Alternative | Revisit when |
+|---|---|---|---|---|
+| Band level shown to readers | 80% | Calibrates to target on held-out data (77% to 79% after widening) and stays narrow enough to read on a 0 to 100 scale | 95%, which needs a 1.5x to 1.75x widening and still reaches only 94% | The track record falls outside 75% to 85% for two refreshes |
+| Material change threshold | 2 score points over three years | Separates a real move from scoring noise; smaller moves read as Steady | 1 point, which labels more series but flips labels between refreshes | Label flips between refreshes exceed 20% of published series |
