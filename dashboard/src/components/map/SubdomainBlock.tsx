@@ -1,6 +1,5 @@
 import type { Indicator, IndicatorStatus, Pillar, Subdomain, TimeseriesPayload } from "../../data/contract/types";
-import type { IndicatorProjectionView } from "../../data/contract/projections";
-import { IndicatorTrendMini } from "./IndicatorTrendMini";
+import { IndicatorTrendMini, type MiniOutlook } from "./IndicatorTrendMini";
 import { Disclosure } from "../controls/Disclosure";
 
 type Props = {
@@ -12,8 +11,8 @@ type Props = {
   iso3: string;
   years: number[];
   defaultOpen?: boolean;
-  /** Optional per-indicator §8 views keyed by indicator.key. */
-  projectionViews?: Record<string, IndicatorProjectionView>;
+  /** Per-indicator outlooks keyed by indicator.key; absent when forecasts are off. */
+  outlooks?: Record<string, MiniOutlook>;
   /** Optional §3.1 status per indicator.key for this country. */
   indicatorStatus?: Record<string, IndicatorStatus>;
 };
@@ -30,7 +29,7 @@ export function SubdomainBlock({
   iso3,
   years,
   defaultOpen = false,
-  projectionViews,
+  outlooks,
   indicatorStatus,
 }: Props) {
   const sdIndicators = indicators.filter((ind) => ind.subdomain === subdomain.key);
@@ -73,7 +72,7 @@ export function SubdomainBlock({
             series={timeseries[iso3]?.[ind.key] ?? years.map(() => null)}
             years={years}
             color={pillar.color}
-            projectionView={projectionViews?.[ind.key] ?? null}
+            outlook={outlooks?.[ind.key] ?? null}
             status={indicatorStatus?.[ind.key] ?? null}
           />
         ))}

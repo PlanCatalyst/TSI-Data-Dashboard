@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { GLOSSARY } from "../../../../content/about";
 import { useWiki } from "../WikiContext";
 
-/** Section 13: every term. The rail filter narrows the list. */
+/** Section 14: every term. The rail filter narrows the list. */
 export function GlossaryList() {
   const { query } = useWiki();
   const q = query.trim().toLowerCase();

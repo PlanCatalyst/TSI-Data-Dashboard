@@ -43,6 +43,7 @@ npm install
 npm run dev      # vite dev server
 npm run build    # tsc -b && vite build
 npm run preview  # preview built bundle
+npm test         # vitest (jsdom + Testing Library), src/**/*.test.ts(x)
 ```
 
 See `RUNNING.md` at repo root for the full local-setup walkthrough (Python venv, `.env` values, frontend dev server, dry-run vs. live-publish toggles).
@@ -51,7 +52,7 @@ See `RUNNING.md` at repo root for the full local-setup walkthrough (Python venv,
 
 ```zsh
 .venv/bin/python -m pytest -q
-cd dashboard && npm ci && npm audit --audit-level=moderate && npm run build
+cd dashboard && npm ci && npm audit --audit-level=moderate && npm test && npm run build
 docker build --tag tsi-pipeline:ci .
 ```
 

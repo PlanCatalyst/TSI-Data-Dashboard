@@ -16,6 +16,19 @@ import { useReveal } from "../../hooks/useReveal";
 import { EXPLORE_TABLE_FOOTNOTE, SCORE_INTERPRETATION_NOTE } from "../../content/data-notes";
 import { WhyLink } from "../../components/scores/WhyLink";
 import { Segmented } from "../../components/controls/Segmented";
+import { OutlookCells, OutlookStateNote } from "../../components/tables/OutlookCells";
+import { OutlookIndicatorPicker } from "../../components/tables/OutlookIndicatorPicker";
+import { outlookRecordFor, useOutlookSurface } from "../../components/tables/useOutlookSurface";
+import {
+  ABOUT_FORECASTING_ANCHOR,
+  DISABLED_COPY,
+  HELD_BACK_COPY,
+  compareExpectedChange,
+  defaultOutlookIndicator,
+  expectedChange,
+  indicatorOutlookStatus,
+} from "../../data/contract/projections";
+import { useOutlookIndicator } from "../../state/outlook-session";
 
 function trendDelta(trend: Array<number | null>): number | null {
   const vals = trend.filter((v): v is number => v != null);
@@ -58,7 +71,9 @@ function cmpNumeric(a: number | null, b: number | null, dir: SortDir) {
 }
 
 // Default column widths (px), matching the reference mock's fixed layout.
-const DEFAULT_COL_W: Record<string, number> = { name: 120, region: 160, trend: 100, overall: 90 };
+const DEFAULT_COL_W: Record<string, number> = {
+  name: 120, region: 160, trend: 100, overall: 90, outlook: 190, outlookChange: 120, outlookOff: 190,
+};
 const DEFAULT_PILLAR_W = 100;
 const MIN_COL_W = 60;
 
@@ -70,9 +85,24 @@ export function ExplorePage() {
   const [sortCol, setSortCol] = useState<string>("health");
   const [sortDir, setSortDir] = useState<SortDir>(1);
   const [colWidths, setColWidths] = useState<Record<string, number>>({});
+  const [pickedIndicator, setPickedIndicator] = useState<string | null>(null);
+  const [sessionIndicator] = useOutlookIndicator();
+  const surface = useOutlookSurface();
   const revealRef = useReveal<HTMLElement>("explore");
 
   if (!meta) return null;
+
+  // The outlook column follows the picker here, then the indicator picked on
+  // the map in this session, then the first indicator in display order.
+  const outlookIndicator =
+    pickedIndicator && meta.indicators.some(i => i.key === pickedIndicator)
+      ? pickedIndicator
+      : defaultOutlookIndicator(meta, sessionIndicator);
+  const outlookStatus = outlookIndicator ? indicatorOutlookStatus(meta, outlookIndicator) : "disabled";
+  const { lastObservedYear, outlookYear } = meta.projections;
+  const outlookYears = lastObservedYear != null && outlookYear != null ? `${lastObservedYear} to ${outlookYear}` : null;
+  const outlookRecord = (iso3: string) =>
+    outlookIndicator ? outlookRecordFor(surface.data, meta, iso3, outlookIndicator) : null;
 
   const regionLabel = Object.fromEntries(meta.regions.map(r => [r.code, r.label]));
 
@@ -104,9 +134,17 @@ export function ExplorePage() {
     document.body.style.userSelect = "none";
   }
 
+  // The Outlook column opens ascending: the largest expected declines first.
   function handleSort(col: string) {
     if (sortCol === col) setSortDir(d => (d === 1 ? -1 : 1));
-    else { setSortCol(col); setSortDir(1); }
+    else { setSortCol(col); setSortDir(col === "outlook" ? -1 : 1); }
+  }
+
+  // Text columns sort ascending at dir 1, number columns descending at dir 1.
+  function ariaSort(col: string): "ascending" | "descending" | "none" {
+    if (sortCol !== col) return "none";
+    const textCol = col === "name" || col === "region";
+    return (sortDir === 1) === textCol ? "ascending" : "descending";
   }
 
   function sortArrow(col: string) {
@@ -116,15 +154,21 @@ export function ExplorePage() {
       : <span className="sort-arrow active">▲</span>;
   }
 
-  function renderTh(colId: string, label: string) {
+  // sortId lets two columns (outlook chip, expected change) share one sort key.
+  function renderTh(colId: string, label: string, sortId: string = colId) {
     return (
       <th
         key={colId}
         className="th-sort th-resizable"
         style={{ width: colW(colId), minWidth: MIN_COL_W }}
-        onClick={() => handleSort(colId)}
+        aria-sort={ariaSort(sortId)}
+        tabIndex={0}
+        onClick={() => handleSort(sortId)}
+        onKeyDown={e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSort(sortId); }
+        }}
       >
-        {label} {sortArrow(colId)}
+        {label} {sortArrow(sortId)}
         <div className="col-resize" onMouseDown={e => startResize(e, colId)} onClick={e => e.stopPropagation()} />
       </th>
     );
@@ -136,6 +180,13 @@ export function ExplorePage() {
       if (sortCol === "region")  return cmpString(regionLabel[a.region] ?? a.region, regionLabel[b.region] ?? b.region, sortDir);
       if (sortCol === "overall") return cmpNumeric(displayOverall(a), displayOverall(b), sortDir);
       if (sortCol === "trend")   return cmpNumeric(trendDelta(a.trend), trendDelta(b.trend), sortDir);
+      if (sortCol === "outlook") {
+        return compareExpectedChange(
+          expectedChange(outlookRecord(a.iso3)),
+          expectedChange(outlookRecord(b.iso3)),
+          sortDir === -1 ? "asc" : "desc",
+        );
+      }
       return cmpNumeric(a.scores[sortCol] ?? null, b.scores[sortCol] ?? null, sortDir);
     });
   }
@@ -194,6 +245,21 @@ export function ExplorePage() {
                     {renderTh("name", "Country")}
                     {renderTh("region", "Region")}
                     {renderTh("trend", "Trend")}
+                    {surface.status === "disabled" ? (
+                      <th
+                        key="outlookOff"
+                        className="outlook-off"
+                        style={{ width: colW("outlookOff"), minWidth: MIN_COL_W }}
+                        aria-disabled="true"
+                      >
+                        Outlook <span className="outlook-off-note">{DISABLED_COPY}</span>
+                      </th>
+                    ) : (
+                      <>
+                        {renderTh("outlook", outlookYears ? `Outlook ${outlookYears}` : "Outlook")}
+                        {renderTh("outlookChange", "Expected change", "outlook")}
+                      </>
+                    )}
                     {renderTh("overall", "Overall")}
                     {meta.pillars.map(p => renderTh(p.key, p.label))}
                   </tr>
@@ -214,6 +280,15 @@ export function ExplorePage() {
                       </td>
                       <td>{regionLabel[c.region] ?? c.region}</td>
                       <td><TrendLabel trend={c.trend} /></td>
+                      {surface.status === "disabled" ? (
+                        <td><span className="outlook-none">–</span></td>
+                      ) : (
+                        <OutlookCells
+                          status={surface.status}
+                          record={outlookRecord(c.iso3)}
+                          changeTitle={`Expected change in score, ${outlookYears ?? "to the outlook year"}`}
+                        />
+                      )}
                       <td>
                         {(() => {
                           const oc = overallContext(c);
@@ -267,6 +342,21 @@ export function ExplorePage() {
           </div>
         </div>
         <div className="side-col" data-reveal="3">
+          <div className="card">
+            <div className="card-title">Forecast outlook</div>
+            <OutlookIndicatorPicker
+              meta={meta}
+              value={outlookIndicator}
+              onChange={setPickedIndicator}
+              disabled={surface.status === "disabled"}
+            />
+            {surface.status !== "disabled" && outlookStatus === "held_back" && (
+              <p className="small outlook-note-text">
+                {HELD_BACK_COPY}. <WhyLink to={ABOUT_FORECASTING_ANCHOR} />
+              </p>
+            )}
+            <OutlookStateNote status={surface.status} onRetry={surface.retry} />
+          </div>
           <div className="card">
             <div className="card-title">Countries by region</div>
             {regionCounts.map(r => (

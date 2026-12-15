@@ -130,3 +130,77 @@ def test_factory_uses_relative_gain_for_renewables_and_family_planning():
     assert f.for_series("EG_FEC_RNEW").benchmark == 20.0
     assert f.for_series("SH_FPL_MTMM").benchmark == 77.2
     assert isinstance(f.for_series("EG_FEC_RNEW"), RelativeGainScorer)
+
+
+# Forecast scoring (docs/spec-forecasting.md "Score space"): new values are
+# scored against batch statistics frozen from the historical batch, so
+# forecasts never change a historical score and never depend on each other.
+from src.calculating.scorers import score_against  # noqa: E402
+
+_HISTORY = {
+    "ND_GAIN_VULN": [0.37, 0.38, 0.41, 0.46, 0.52, 0.60, None],
+    "SH_H2O_SAFE": [99.0, 95.0, 80.0, 72.9, 50.0, 30.0, None],
+    "DC_TOF_AGRL": [0.05, 0.03, 0.02, 0.01, 0.002, None],
+    "EG_FEC_RNEW": [5.0, 19.9, 20.0, 40.0, 80.0, None],
+    "SH_FPL_MTMM": [60.0, 77.2, 85.0, 96.6],
+    "SH_ACS_UNHC_25": [20.0, 55.0, 81.0, None],
+    "EN.POP.DNST": [10.0, 80.0, 300.0, None],
+}
+
+
+@pytest.mark.parametrize("mode", ["clamp", "soft_floor"])
+@pytest.mark.parametrize("code", sorted(_HISTORY))
+def test_score_against_own_history_reproduces_history(code, mode):
+    scorer = IndicatorScorerFactory(mode).for_series(code)
+    hist = _df(_HISTORY[code])
+    before = scorer.score(hist)
+    again = score_against(scorer, hist, hist)
+    pd.testing.assert_series_equal(again, before, check_names=False)
+    # Scoring forecasts does not touch the historical result.
+    pd.testing.assert_series_equal(scorer.score(hist), before)
+
+
+@pytest.mark.parametrize("mode", ["clamp", "soft_floor"])
+@pytest.mark.parametrize("code", sorted(_HISTORY))
+def test_score_against_does_not_depend_on_other_new_values(code, mode):
+    scorer = IndicatorScorerFactory(mode).for_series(code)
+    hist = _df(_HISTORY[code])
+    vals = [v for v in _HISTORY[code] if v is not None]
+    # Values far beyond the historical best would move the batch max.
+    new = _df([vals[0] * 0.5, vals[-1] * 1.5, vals[len(vals) // 2]])
+    together = score_against(scorer, hist, new)
+    for i in range(len(new)):
+        alone = score_against(scorer, hist, new.iloc[[i]])
+        assert alone.iloc[0] == pytest.approx(together.iloc[i], abs=0.0, nan_ok=True)
+
+
+def test_score_against_freezes_soft_floor_best():
+    scorer = RatioThresholdScorer(threshold=BENCHMARK, below_benchmark="soft_floor")
+    hist = _df(BRAZIL)
+    # 0.30 is better than the best historical value (0.37): its need clamps
+    # at 0 instead of becoming the new anchor for the band.
+    out = score_against(scorer, hist, _df([0.30, 0.37, 0.41]))
+    assert out.iloc[0] == 0.0
+    assert out.iloc[1] == pytest.approx(scorer.score(hist).iloc[0])
+    assert out.iloc[2] == pytest.approx(scorer.score(hist).iloc[4])
+
+
+def test_score_against_freezes_relative_gain_max():
+    scorer = RelativeGainScorer(benchmark=20.0)
+    hist = _df([5.0, 40.0, 80.0])
+    out = score_against(scorer, hist, _df([160.0, 40.0]))
+    assert _shown(out).iloc[0] == 100.0  # beyond the best clamps, no new max
+    assert _shown(out).iloc[1] == pytest.approx(_shown(scorer.score(hist)).iloc[1])
+
+
+@pytest.mark.parametrize("code", sorted(_HISTORY))
+def test_score_against_is_monotone_in_the_raw_value(code):
+    import numpy as np
+
+    scorer = IndicatorScorerFactory("soft_floor").for_series(code)
+    hist = _df(_HISTORY[code])
+    vals = [v for v in _HISTORY[code] if v is not None]
+    grid = _df(list(np.linspace(-0.2 * max(vals), max(vals) * 1.8, 400)))
+    out = score_against(scorer, hist, grid).to_numpy()
+    diffs = np.diff(out)
+    assert (diffs >= -1e-12).all() or (diffs <= 1e-12).all()

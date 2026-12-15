@@ -16,7 +16,7 @@ export const section: SectionContent = {
   keywords: ["missing", "blank", "null", "out of scope", "incomplete", "projection", "forecast", "gates", "coverage", "heatmap", "dash"],
   answer: [
     "A blank can mean two things. Out of scope means the measure does not apply to that country. Incomplete data means it applies, but an input is missing, so we do not make a partial score.",
-    "We have switched projections off for this update. When they are on, a series has to pass five quality checks, and we never carry the last value forward as a forecast.",
+    "A series also has to pass five quality checks before we forecast it. A series that fails one shows that its forecast is unavailable. ((forecasting|How we forecast)) explains the method.",
   ],
   detail: [
     {
@@ -35,11 +35,11 @@ export const section: SectionContent = {
       ],
     },
     {
-      id: "projections",
-      heading: "Why projections are off",
+      id: "forecast-checks",
+      heading: "Which series get a forecast",
       body: [
-        "A forecast built on a short, old or noisy series is worse than none for a tool that helps people decide where to look. We have built and tested forecasting, and the published data carries no projections for now.",
-        "When we switch it on, each country and indicator must pass the five checks in the diagram above. A series that fails shows \"Forecast unavailable due to insufficient information\" and nothing else. We never repeat the last value forward to fill a gap.",
+        "A forecast built on a short, old or noisy series can show the wrong direction. Each country and indicator must pass the five checks in the diagram above before we forecast it.",
+        "A series that fails shows \"Forecast unavailable due to insufficient information\" and nothing else. We never repeat the last value forward to fill a gap. The model, the band and the labels are in ((forecasting|How we forecast)).",
       ],
     },
     {
@@ -52,7 +52,7 @@ export const section: SectionContent = {
   ],
   dashboardLink: { label: "Open Explore", to: "/explore" },
   provenance: {
-    updated: "2026-10-15",
-    decisionIds: ["projections-off", "aid-gdp-source", "overall-core-pillars"],
+    updated: "2026-12-14",
+    decisionIds: ["aid-gdp-source", "overall-core-pillars"],
   },
 };

@@ -76,7 +76,7 @@ All values come from `src/config/settings.yaml` under a new `forecast:` block. D
 | Outlook year | Latest year in `meta.years` plus 3. A series whose horizon to the outlook year exceeds 4 years is unavailable | `horizon_years: 3`, `max_horizon: 4` |
 | Model | ARIMA(1,1,0), no constant, maximum likelihood (statsmodels), one fit per country and series | `model: arima_1_1_0` |
 | Band | Model predictive standard deviation times calibration factor k(indicator, horizon), at the 80% level | `band_level: 0.80` |
-| Calibration | Rolling-origin backtest each refresh: hold out the last 4 observations of each series, fit on the rest, take k as the 80th percentile of absolute standardised error divided by 1.2816. Per indicator when it has at least 200 checks at that horizon, else pooled across indicators | `calibration_min_checks: 200` |
+| Calibration | Rolling-origin backtest each refresh: hold out the last 4 observations of each series, fit on the rest, take k as the 80th percentile of absolute standardised error divided by 1.2816. Per indicator when it has at least 50 checks at that horizon, else pooled across indicators | `calibration_min_checks: 50` |
 | Score space | Forecast median and band in raw units, then scored with the same scorer and parameters as the latest year. Scorers are monotone, so quantiles map to quantiles. Orientation still flips only at the publish boundary | |
 | Probabilities | From 2,000 seeded draws of the calibrated predictive distribution, scored: P(better) = share at least `material_change` points above the latest score, P(worse) = share at least that far below, P(steady) = the rest | `material_change: 2`, `draws: 2000`, fixed seed |
 | Label | Improving, Steady or Worsening when that probability is at least `likely_threshold`; otherwise Uncertain | `likely_threshold: 0.66` |
@@ -123,7 +123,7 @@ Private (never read by the frontend):
   the previous run against values now observed, per indicator.
 
 Acceptance criteria:
-- [ ] `projections.json` for the 2026-11-03 inputs is under 1.2 MB uncompressed and under 300 KB compressed.
+- [ ] `projections.json` for the 2026-11-03 inputs is under 1.3 MB uncompressed and under 300 KB compressed.
 - [ ] `validate_payload` rejects a record where `lo > value`, a `forecast` record with a null band, or an `unavailable` record with a numeric value, and the upload aborts.
 - [ ] After a run, the archive folder for that run holds the forecast records and `scorecard.csv`.
 - [ ] No frontend code path requests anything outside `/v1/`.

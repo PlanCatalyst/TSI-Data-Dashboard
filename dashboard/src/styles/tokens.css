@@ -59,6 +59,17 @@
   --map-stroke: #FFFFFF;
   --map-selected: var(--n-900);
 
+  /* ---- Colour: outlook (indicator outlooks) ----
+     WHY: better uses the brand blue and worse the high-need orange, so the
+     direction reads before the legend does; steady is neutral. Uncertain is
+     a hatch of --o-hatch over --o-null, so it differs from Steady in
+     greyscale. Label text always sits beside the colour. */
+  --o-better: #0079C1;  --o-better-tint: #E6F3FB;
+  --o-steady: #8A96A3;  --o-steady-tint: #EDF0F3;
+  --o-worse:  #D96F2A;  --o-worse-tint:  #FBEADF;
+  --o-hatch:  #A9B3BD;
+  --o-null:   var(--map-null);
+
   /* ---- Type ---- */
   --f-display: "Montserrat", "Segoe UI", Arial, sans-serif;
   --f-body:    "Inter", "Segoe UI", Arial, sans-serif;

@@ -3,18 +3,13 @@ import { createContext, PropsWithChildren, useContext, useEffect, useMemo, useSt
 import { ErrorState } from "../components/states/ErrorState";
 import { LoadingState } from "../components/states/LoadingState";
 import { loadDashboardContract } from "../data/contract/loaders";
-import type {
-  CountriesPayload,
-  MetaPayload,
-  ProjectionsPayload,
-  TimeseriesPayload,
-} from "../data/contract/types";
+import type { CountriesPayload, MetaPayload, TimeseriesPayload } from "../data/contract/types";
+import { OutlookProvider } from "./outlook-context";
 
 type DashboardContextValue = {
   meta: MetaPayload | null;
   countries: CountriesPayload;
   timeseries: TimeseriesPayload;
-  projections: ProjectionsPayload;
   reload: () => Promise<void>;
 };
 
@@ -24,7 +19,7 @@ export function DashboardProvider({ children }: PropsWithChildren) {
   const [meta, setMeta] = useState<MetaPayload | null>(null);
   const [countries, setCountries] = useState<CountriesPayload>([]);
   const [timeseries, setTimeseries] = useState<TimeseriesPayload>({});
-  const [projections, setProjections] = useState<ProjectionsPayload>([]);
+  const [baseUrl, setBaseUrl] = useState("/v1");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -36,7 +31,7 @@ export function DashboardProvider({ children }: PropsWithChildren) {
       setMeta(contract.meta);
       setCountries(contract.countries);
       setTimeseries(contract.timeseries);
-      setProjections(contract.projections);
+      setBaseUrl(contract.baseUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown contract loading error");
     } finally {
@@ -49,8 +44,8 @@ export function DashboardProvider({ children }: PropsWithChildren) {
   }, []);
 
   const value = useMemo<DashboardContextValue>(
-    () => ({ meta, countries, timeseries, projections, reload }),
-    [meta, countries, timeseries, projections]
+    () => ({ meta, countries, timeseries, reload }),
+    [meta, countries, timeseries]
   );
 
   if (isLoading) {
@@ -61,7 +56,17 @@ export function DashboardProvider({ children }: PropsWithChildren) {
     return <ErrorState message={error} onRetry={() => void reload()} />;
   }
 
-  return <DashboardContext.Provider value={value}>{children}</DashboardContext.Provider>;
+  return (
+    <DashboardContext.Provider value={value}>
+      {meta ? (
+        <OutlookProvider meta={meta} baseUrl={baseUrl}>
+          {children}
+        </OutlookProvider>
+      ) : (
+        children
+      )}
+    </DashboardContext.Provider>
+  );
 }
 
 export function useDashboardData() {

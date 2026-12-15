@@ -1,27 +1,23 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import type {
-  CountryPayload,
-  MetaPayload,
-  Pillar,
-  ProjectionsPayload,
-  TimeseriesPayload,
-} from "../../data/contract/types";
+import type { CountryPayload, MetaPayload, Pillar, TimeseriesPayload } from "../../data/contract/types";
 import {
   basketSeries,
   computePillarTimeseries,
   computeSubdomainScores,
-  groupIndicatorKeysByPillar,
   trendDelta,
 } from "../../data/contract/selectors";
 import {
-  buildIndicatorProjectionView,
-  chartYears,
-  forecastBand,
-  getProjection,
-  indexProjections,
-  UX_UNAVAILABLE_COPY,
+  ABOUT_FORECASTING_ANCHOR,
+  OUTLOOK_LOAD_ERROR_COPY,
+  OUTLOOK_LOAD_ERROR_TITLE,
+  getOutlook,
+  indicatorOutlookStatus,
 } from "../../data/contract/projections";
+import { useOutlooks } from "../../state/outlook-context";
+import { prefersReducedMotion } from "../../hooks/useMediaQuery";
+import { ErrorState } from "../states/ErrorState";
+import { bandPercent, type MiniOutlook } from "./IndicatorTrendMini";
 import {
   overallContext,
   pillarScoreContext,
@@ -41,18 +37,17 @@ type Props = {
   country: CountryPayload | null;
   meta: MetaPayload;
   timeseries: TimeseriesPayload;
-  projections?: ProjectionsPayload;
   regionLabel: Record<string, string>;
   onClose?: () => void;
   /** When true, panel takes ~75% of the map+panel viewport (desktop). */
   expanded?: boolean;
   onToggleExpand?: () => void;
+  /**
+   * Indicator to open and scroll to, set when the panel is opened from the
+   * map's outlook view. Its pillar and sub-domain open on arrival.
+   */
+  focusIndicator?: string | null;
 };
-
-function meanFinite(vals: number[]): number | null {
-  if (vals.length === 0) return null;
-  return Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10;
-}
 
 // Synthetic series head for the overall line. Not a contract pillar; the
 // chart only needs key, label and colour.
@@ -67,18 +62,24 @@ export function MapDetailPanel({
   country,
   meta,
   timeseries,
-  projections = [],
   regionLabel,
   onClose,
   expanded = false,
   onToggleExpand,
+  focusIndicator = null,
 }: Props) {
   const projectionsEnabled = Boolean(meta.projections.enabled);
-  const projectionIndex = useMemo(() => indexProjections(projections), [projections]);
-  const allChartYears = useMemo(
-    () => (projectionsEnabled ? chartYears(meta, projections) : meta.years),
-    [meta, projections, projectionsEnabled],
-  );
+  const outlooks = useOutlooks();
+  const allChartYears = meta.years;
+
+  // Ask for projections.json when a country opens. request() is a no-op once
+  // loaded or while loading; a failed load is retried from the error state.
+  const requestRef = useRef(outlooks.request);
+  requestRef.current = outlooks.request;
+  const iso3 = country?.iso3 ?? null;
+  useEffect(() => {
+    if (iso3 && projectionsEnabled) requestRef.current();
+  }, [iso3, projectionsEnabled]);
 
   // Which pillar row is open. One at a time; the chart follows it (REQ2.3).
   const [openPillar, setOpenPillar] = useState<string | null>(null);
@@ -105,63 +106,32 @@ export function MapDetailPanel({
     [country, timeseries, meta],
   );
 
-  const projectionViews = useMemo(() => {
-    if (!country || !projectionsEnabled) return {} as Record<string, ReturnType<typeof buildIndicatorProjectionView>>;
-    const out: Record<string, ReturnType<typeof buildIndicatorProjectionView>> = {};
+  const miniOutlooks = useMemo<Record<string, MiniOutlook> | undefined>(() => {
+    if (!country || !projectionsEnabled) return undefined;
+    const data = outlooks.state === "ready" ? outlooks.data : null;
+    const out: Record<string, MiniOutlook> = {};
     for (const ind of meta.indicators) {
-      out[ind.key] = buildIndicatorProjectionView({
-        meta,
-        iso3: country.iso3,
-        indicatorCode: ind.key,
-        historicalSeries: timeseries[country.iso3]?.[ind.key],
-        projectionIndex,
-        years: allChartYears,
-      });
+      const status = indicatorOutlookStatus(meta, ind.key);
+      if (status === "disabled") continue;
+      out[ind.key] = {
+        status,
+        record: getOutlook(data, country.iso3, ind.key),
+        outlookYear: meta.projections.outlookYear ?? null,
+        bandLevel: meta.projections.bandLevel ?? null,
+      };
     }
     return out;
-  }, [country, meta, timeseries, projectionIndex, projectionsEnabled, allChartYears]);
+  }, [country, meta, projectionsEnabled, outlooks.state, outlooks.data]);
 
-  // Per-pillar historical means on meta.years, plus optional aggregated
-  // forecast bands from indicator rows (mean of finite lo/hi only).
-  const pillarSeries = useMemo(() => {
-    const indsByPillar = groupIndicatorKeysByPillar(meta);
-    return meta.pillars.map((p) => {
-      const hist = pillarTimeseries[p.key] ?? meta.years.map(() => null);
-      const histByYear = new Map(meta.years.map((y, i) => [y, hist[i] ?? null]));
-      const data = allChartYears.map((y) => histByYear.get(y) ?? null);
-
-      let bands: Array<{ lo: number; hi: number } | null> | undefined;
-      let forecast: Array<number | null> | undefined;
-      if (projectionsEnabled && country) {
-        const keys = indsByPillar[p.key] ?? [];
-        bands = allChartYears.map((year) => {
-          const los: number[] = [];
-          const his: number[] = [];
-          for (const code of keys) {
-            const band = forecastBand(getProjection(projectionIndex, country.iso3, code, year));
-            if (band) {
-              los.push(band.lo);
-              his.push(band.hi);
-            }
-          }
-          const lo = meanFinite(los);
-          const hi = meanFinite(his);
-          if (lo == null || hi == null) return null;
-          return { lo, hi };
-        });
-        forecast = allChartYears.map((year) => {
-          const values: number[] = [];
-          for (const code of keys) {
-            const band = forecastBand(getProjection(projectionIndex, country.iso3, code, year));
-            if (band?.value != null) values.push(band.value);
-          }
-          return meanFinite(values);
-        });
-      }
-
-      return { pillar: { ...p, color: seriesColor(p.key) }, data, bands, forecast };
-    });
-  }, [meta, pillarTimeseries, allChartYears, projectionsEnabled, country, projectionIndex]);
+  // Per-pillar historical means on meta.years. No forecast band: see DomainTrendsChart.
+  const pillarSeries = useMemo(
+    () =>
+      meta.pillars.map((p) => ({
+        pillar: { ...p, color: seriesColor(p.key) },
+        data: pillarTimeseries[p.key] ?? meta.years.map(() => null),
+      })),
+    [meta, pillarTimeseries],
+  );
 
   // Overall line: basket mean over the pillar series (DQ-03), so a year is
   // drawn only when the pillar basket is substantially complete. Null
@@ -177,10 +147,16 @@ export function MapDetailPanel({
     return focus ? [focus, overallSeries] : [overallSeries];
   }, [showAllSeries, openPillar, pillarSeries, overallSeries]);
 
-  const anyUnavailable = useMemo(() => {
-    if (!projectionsEnabled) return false;
-    return Object.values(projectionViews).some((v) => v.hasUnavailable);
-  }, [projectionViews, projectionsEnabled]);
+  // Opened from the map's outlook view: open the indicator's pillar and
+  // sub-domain, then bring its chart into view.
+  const focus = focusIndicator ? meta.indicators.find((i) => i.key === focusIndicator) ?? null : null;
+  const focusKey = focus && iso3 ? `${iso3}:${focus.key}` : "";
+  useEffect(() => {
+    if (!focusKey) return;
+    const el = revealRef.current?.querySelector(`[data-indicator="${focus?.key}"]`);
+    el?.scrollIntoView?.({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    // focusKey changes exactly when the country or the focus indicator does.
+  }, [focusKey]);
 
   const panelClass = expanded ? "detail-panel is-expanded" : "detail-panel";
 
@@ -203,7 +179,8 @@ export function MapDetailPanel({
   const overall = overallContext(country);
   const observedThrough = meta.years[meta.years.length - 1];
   const firstYear = meta.years[0] ?? null;
-  const projectedThrough = allChartYears[allChartYears.length - 1] ?? observedThrough;
+  const bandPct = bandPercent(meta.projections.bandLevel);
+  const outlookYear = meta.projections.outlookYear ?? null;
   const focusPillar = openPillar ? meta.pillars.find((p) => p.key === openPillar) : undefined;
 
   return (
@@ -255,35 +232,21 @@ export function MapDetailPanel({
               <span className="trend-period-line" aria-hidden="true" />
               Observed {firstYear} to {observedThrough}
             </span>
-            {projectionsEnabled && meta.projections.firstProjectedYear != null && (
-              <span className="trend-period trend-period--projected">
-                <span className="trend-period-line" aria-hidden="true" />
-                Projected {meta.projections.firstProjectedYear} to {projectedThrough}
-              </span>
-            )}
           </div>
           {projectionsEnabled && (
             <p className="projection-explainer">
-              Solid lines are observed data. Dashed lines and shaded bands are model projections
-              with 95% uncertainty. Forecasts currently cover eligible World Bank indicators.{" "}
-              <WhyLink to="projections" label="How forecasts work" />
+              This chart shows observed scores. On each indicator chart below, the dashed line is the median
+              forecast{outlookYear != null ? ` to ${outlookYear}` : ""} and the shaded band is the range where
+              {bandPct != null ? ` ${bandPct}% of` : " most"} past outcomes fell when the method was tested on
+              earlier years.{" "}
+              <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we forecast" />
             </p>
           )}
           <div className="draw" key={country.iso3}>
-          <DomainTrendsChart
-            years={allChartYears}
-            series={chartSeries}
-            projectionsDisabled={!projectionsEnabled}
-            firstProjectedYear={meta.projections.firstProjectedYear}
-          />
+          <DomainTrendsChart years={allChartYears} series={chartSeries} />
           </div>
           {!focusPillar && !showAllSeries && (
             <p className="chart-note">Open a pillar row to add it to the chart.</p>
-          )}
-          {projectionsEnabled && anyUnavailable && (
-            <p className="chart-note">
-              {UX_UNAVAILABLE_COPY} <WhyLink to="projections" />
-            </p>
           )}
         </section>
 
@@ -291,13 +254,17 @@ export function MapDetailPanel({
           <div className="sec">
             <span className="eyebrow">Sub-domain breakdown</span>
           </div>
+          {projectionsEnabled && outlooks.state === "error" && (
+            <ErrorState title={OUTLOOK_LOAD_ERROR_TITLE} message={OUTLOOK_LOAD_ERROR_COPY} onRetry={outlooks.request} />
+          )}
           <div className="dp-breakdown">
             {meta.pillars.map((p) => {
               const sds = meta.subdomains.filter((sd) => sd.pillar === p.key);
               if (sds.length === 0) return null;
               return (
                 <Disclosure
-                  key={p.key}
+                  key={`${p.key}:${focusKey}`}
+                  defaultOpen={focus?.pillar === p.key}
                   as="div"
                   title={
                     <>
@@ -311,6 +278,7 @@ export function MapDetailPanel({
                     {sds.map((sd) => (
                       <SubdomainBlock
                         key={sd.key}
+                        defaultOpen={focus?.subdomain === sd.key}
                         subdomain={sd}
                         pillar={{ ...p, color: seriesColor(p.key) }}
                         score={subdomainScores[sd.key] ?? null}
@@ -318,7 +286,7 @@ export function MapDetailPanel({
                         timeseries={timeseries}
                         iso3={country.iso3}
                         years={meta.years}
-                        projectionViews={projectionsEnabled ? projectionViews : undefined}
+                        outlooks={miniOutlooks}
                         indicatorStatus={country.indicatorStatus}
                       />
                     ))}

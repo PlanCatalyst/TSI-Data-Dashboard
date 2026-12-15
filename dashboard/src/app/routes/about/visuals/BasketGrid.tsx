@@ -53,7 +53,7 @@ export function BasketGrid() {
   return (
     <div className="wiki-viz">
       <div className="wiki-curve-controls">
-        <label className="wiki-field">
+        <label className="field">
           <span className="small">Country</span>
           <select value={country.iso3} onChange={(e) => setIso3(e.target.value)}>
             {sorted.map((c) => (
@@ -63,7 +63,7 @@ export function BasketGrid() {
             ))}
           </select>
         </label>
-        <label className="wiki-field">
+        <label className="field">
           <span className="small">Pillar</span>
           <select value={pillarKey} onChange={(e) => setPillarKey(e.target.value)}>
             {meta.pillars.map((p) => (

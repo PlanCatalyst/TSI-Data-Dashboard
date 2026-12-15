@@ -31,6 +31,8 @@ try {
   const src = await load("/src/content/about/sources.ts");
   const s03 = await load("/src/content/about/s03-source-to-screen.ts");
   const s09 = await load("/src/content/about/s09-missing-data.ts");
+  const s10 = await load("/src/content/about/s10-forecasting.ts");
+  const factsMod = await load("/src/app/routes/about/facts.ts");
 
   const meta = JSON.parse(readFileSync(join(root, "public/v1/meta.json"), "utf8"));
   const countries = JSON.parse(readFileSync(join(root, "public/v1/countries.json"), "utf8"));
@@ -76,7 +78,7 @@ try {
   for (const g of GLOSSARY) if (g.section && !sectionIds.has(g.section)) fail(`glossary ${g.id}: unknown section ${g.section}`);
 
   // ── markup tokens in every string ────────────────────────────────────────
-  const FACTS = new Set(["countries", "indicators", "pillars", "subdomains", "firstYear", "lastYear"]);
+  const FACTS = new Set([...factsMod.BASE_FACT_KEYS, ...factsMod.FORECAST_FACT_KEYS]);
   const strings = [];
   const walk = (v, path) => {
     if (typeof v === "string") strings.push([path, v]);
@@ -90,6 +92,8 @@ try {
   walk(src.SOURCES, "sources");
   walk(s03.STAGES, "stages");
   walk(s09.GATES, "gates");
+  walk(s10.LABEL_SCALE, "labelScale");
+  walk(s10.FORECAST_VISUAL_COPY, "forecastCopy");
   walk(snap.CHANGELOG, "changelog");
   walk(snap.AUDIT, "audit");
   walk(meth.FAMILIES, "families");
@@ -111,6 +115,62 @@ try {
     if (!path.includes(".keywords[") && /\b(pipeline|blocking|reconcil\w*)\b/i.test(text)) fail(`${path}: process vocabulary in public copy`);
     if (/\b(?:src|docs|indicators|dashboard|audit)\/[\w./-]+/.test(text) || /\b[\w-]+\.(?:py|yaml|yml|md|csv|tsx?)\b/.test(text)) fail(`${path}: repository path or file name in public copy`);
   }
+
+  // ── forecast facts: live numbers only, and copy for a release without them ─
+  // Forecast method numbers come from meta.projections at render time. With
+  // forecasts off every forecast fact is empty, the section shows answerWhenOff,
+  // and a detail paragraph that quotes a forecast fact is left out.
+  const forecastFact = new RegExp(`\\{(${factsMod.FORECAST_FACT_KEYS.join("|")})\\}`);
+  const noForecastFact = (text, where) => {
+    if (forecastFact.test(text)) fail(`${where}: quotes a forecast fact but is shown when forecasts are off`);
+  };
+  for (const s of SECTIONS) {
+    if (s.answer.some((p) => forecastFact.test(p)) && !s.answerWhenOff?.length) fail(`section ${s.id}: answer quotes a forecast fact, so it needs answerWhenOff`);
+    (s.answerWhenOff ?? []).forEach((p, i) => noForecastFact(p, `section ${s.id} answerWhenOff[${i}]`));
+    for (const b of s.detail) {
+      if (!b.body.some((p) => !forecastFact.test(p))) fail(`section ${s.id} block ${b.id}: every paragraph quotes a forecast fact, so the block is empty when forecasts are off`);
+    }
+  }
+  s10.LABEL_SCALE.forEach((r) => noForecastFact(r.plain, `labelScale ${r.id}.plain`));
+  for (const k of ["explainerLead", "illustrative", "off"]) noForecastFact(s10.FORECAST_VISUAL_COPY[k], `forecastCopy.${k}`);
+  // No method number typed into the forecasting copy.
+  const fcStrings = [];
+  const fcWalk = (v, path) => {
+    if (typeof v === "string") fcStrings.push([path, v]);
+    else if (Array.isArray(v)) v.forEach((x, i) => fcWalk(x, `${path}[${i}]`));
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) fcWalk(x, `${path}.${k}`);
+  };
+  const { provenance: _prov, ...fcSection } = SECTIONS.find((s) => s.id === "forecasting") ?? {};
+  fcWalk(fcSection, "forecasting");
+  fcWalk(s10.LABEL_SCALE, "labelScale");
+  fcWalk(s10.FORECAST_VISUAL_COPY, "forecastCopy");
+  for (const [path, text] of fcStrings) if (/\d/.test(text)) fail(`${path}: a digit in forecasting copy; quote the number as a {fact} from meta.projections`);
+
+  // Decisions and glossary render as plain text, so markup would show as typed.
+  for (const [path, text] of strings) {
+    if (!path.startsWith("decisions") && !path.startsWith("glossary")) continue;
+    if (/\[\[|\(\(|\{[a-zA-Z]+\}/.test(text)) fail(`${path}: markup in plain text`);
+  }
+
+  // Forecast decisions record the settled values; they must match the forecast block in settings.yaml.
+  const settingsText = readFileSync(resolve(root, "..", "src/config/settings.yaml"), "utf8");
+  const forecastBlock = settingsText.split(/^forecast:\s*$/m)[1]?.split(/^\S/m)[0] ?? "";
+  const setting = (key) => forecastBlock.match(new RegExp(`^\\s+${key}:\\s*([^\\s#]+)`, "m"))?.[1];
+  const decisionText = (id) => {
+    const d = DECISIONS.find((x) => x.id === id);
+    return d ? `${d.title} ${d.decision}` : "";
+  };
+  const expectIn = (id, key, render) => {
+    const v = setting(key);
+    if (v === undefined) return fail(`settings.yaml forecast.${key} not found`);
+    const want = render(v);
+    if (!decisionText(id).includes(want)) fail(`decision ${id}: says something other than "${want}" (settings.yaml forecast.${key} is ${v})`);
+  };
+  expectIn("forecast-band-level", "band_level", (v) => `${Math.round(Number(v) * 100)}%`);
+  expectIn("forecast-material-change", "material_change", (v) => `${Number(v)} point`);
+  expectIn("forecast-momentum-model", "model", (v) => v.replace(/^arima_(\d+)_(\d+)_(\d+)$/, "ARIMA($1,$2,$3)"));
+  expectIn("forecast-publish-test", "hit_rate_tolerance", (v) => `within ${Math.round(Number(v) * 100)} points`);
+  expectIn("forecast-publish-test", "max_error_vs_no_change", (v) => `${Math.round(Number(v) * 100)}% larger`);
 
   // ── em dashes anywhere in the About source files ─────────────────────────
   const walkFiles = (dir) =>
@@ -171,8 +231,10 @@ try {
   for (const s of SECTIONS) {
     if (!s.answer.length) fail(`section ${s.id}: no short answer`);
     if (!s.detail.length) fail(`section ${s.id}: no detail`);
-    const words = s.answer.join(" ").split(/\s+/).length;
-    if (words > 90) fail(`section ${s.id}: short answer is ${words} words, keep it under 90`);
+    for (const [name, answer] of [["short answer", s.answer], ["answerWhenOff", s.answerWhenOff ?? []]]) {
+      const words = answer.join(" ").split(/\s+/).length;
+      if (words > 90) fail(`section ${s.id}: ${name} is ${words} words, keep it under 90`);
+    }
   }
 } finally {
   await server.close();

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import * as d3 from "d3";
 import * as topojson from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
@@ -146,6 +146,14 @@ type Props = {
   regionLabel?: Record<string, string>;
   // Pillar values shown in the tooltip body. Pass [] to hide them.
   pillars?: Array<{ key: string; label: string }>;
+  // Optional fill that replaces the score ramp (the outlook view). Receives
+  // the url of the map's hatch pattern for fills that need it.
+  getFill?: (country: CountryPayload, hatchUrl: string) => string;
+  // Optional tooltip body that replaces the score rows; the name stays first.
+  renderTooltip?: (country: CountryPayload) => ReactNode;
+  ariaLabel?: string;
+  // Called with the iso3 of every country that has a shape on the map.
+  onDrawn?: (iso3s: string[]) => void;
 };
 
 export function WorldChoropleth({
@@ -155,7 +163,15 @@ export function WorldChoropleth({
   onSelect,
   regionLabel = {},
   pillars = [],
+  getFill,
+  renderTooltip,
+  ariaLabel = "Choropleth world map of country development scores",
+  onDrawn,
 }: Props) {
+  // Hatch for the Uncertain outlook, built from tokens; ids from useId are
+  // not valid inside url(#...), so keep letters and digits only.
+  const hatchId = `o-hatch-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  const hatchUrl = `url(#${hatchId})`;
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const gRef = useRef<SVGGElement | null>(null);
@@ -200,6 +216,17 @@ export function WorldChoropleth({
     };
   }, []);
 
+  // Report which countries have a shape, so legend counts match what is drawn.
+  useEffect(() => {
+    if (!features || !onDrawn) return;
+    const drawn = new Set<string>();
+    for (const f of features) {
+      const c = byNumericId.get(Number(f.id));
+      if (c) drawn.add(c.iso3);
+    }
+    onDrawn(Array.from(drawn));
+  }, [features, byNumericId, onDrawn]);
+
   // ── Track container size (responsive resize) ───────────────────────────────
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -228,10 +255,14 @@ export function WorldChoropleth({
     const path = d3.geoPath(proj);
     pathFnRef.current = path;
 
-    // Zoom behaviour — scroll/pinch to zoom, drag to pan.
+    // Zoom behaviour: scroll or pinch to zoom, drag to pan.
     const zoom = d3
       .zoom<SVGSVGElement, unknown>()
       .scaleExtent([1, 8])
+      .extent([
+        [0, 0],
+        [W, H],
+      ])
       .on("zoom", (ev) => {
         g.attr("transform", ev.transform.toString());
         // Keep stroke widths visually constant while zooming.
@@ -248,7 +279,7 @@ export function WorldChoropleth({
       onSelect(null);
     });
 
-    // Bind data and draw paths (replace, not enter+update — features are stable
+    // Bind data and draw paths (replace, not enter+update: features are stable
     // but score-driven fills change frequently; cheap to redraw at ~180 paths).
     const sel = g
       .selectAll<SVGPathElement, CountryFeature>("path.country")
@@ -259,13 +290,15 @@ export function WorldChoropleth({
       .append("path")
       .attr("class", "country")
       .merge(sel)
+      .attr("data-iso3", (d) => byNumericId.get(Number(d.id))?.iso3 ?? null)
       .attr("d", (d) => path(d as d3.GeoPermissibleObjects) ?? "")
       .style("stroke", DEFAULT_STROKE)
       .attr("stroke-width", 0.5)
       .style("cursor", (d) => (byNumericId.has(Number(d.id)) ? "pointer" : "default"))
       .style("fill", (d) => {
         const c = byNumericId.get(Number(d.id));
-        return c ? mapColor(getScore(c)) : NO_DATA_FILL;
+        if (!c) return NO_DATA_FILL;
+        return getFill ? getFill(c, hatchUrl) : mapColor(getScore(c));
       });
 
     merged.classed("selected", (d) => {
@@ -302,7 +335,7 @@ export function WorldChoropleth({
         ev.stopPropagation();
         onSelect(c);
 
-        // Zoom into selected country — antimeridian-safe (Russia/Fiji) so
+        // Zoom into selected country, antimeridian-safe (Russia/Fiji) so
         // every country zooms *in*, never out. Scale capped at 5x.
         const bounds = focusBoundsForFeature(d, path, proj, W, H);
         const midX = (bounds[0][0] + bounds[1][0]) / 2;
@@ -324,7 +357,7 @@ export function WorldChoropleth({
       svg.on(".zoom", null);
       svg.on("dblclick", null);
     };
-  }, [features, size, byNumericId, getScore, selectedIso3, onSelect]);
+  }, [features, size, byNumericId, getScore, getFill, hatchUrl, selectedIso3, onSelect]);
 
   // ── Render ─────────────────────────────────────────────────────────────────
   if (loadError) {
@@ -366,8 +399,14 @@ export function WorldChoropleth({
         height={size.h}
         style={{ display: "block", width: "100%", height: "100%", touchAction: "none" }}
         role="img"
-        aria-label="Choropleth world map of country development scores"
+        aria-label={ariaLabel}
       >
+        <defs>
+          <pattern id={hatchId} width={5} height={5} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <rect width={5} height={5} style={{ fill: "var(--o-null)" }} />
+            <rect width={1.6} height={5} style={{ fill: "var(--o-hatch)" }} />
+          </pattern>
+        </defs>
         <g ref={gRef} />
       </svg>
 
@@ -380,20 +419,26 @@ export function WorldChoropleth({
       {tooltip && (
         <div className="tip map-tip" style={{ left: tooltip.x, top: tooltip.y }}>
           <b>{tooltip.country.name}</b>
-          <div className="row">
-            <span>Overall</span>
-            <span className="v">{displayOverall(tooltip.country) ?? "\u2014"}</span>
-          </div>
-          {pillars.map((p) => (
-            <div key={p.key} className="row">
-              <span>{p.label}</span>
-              <span className="v">{tooltip.country.scores[p.key] ?? "\u2014"}</span>
-            </div>
-          ))}
-          <div className="row">
-            <span>Region</span>
-            <span className="v">{regionLabel[tooltip.country.region] ?? tooltip.country.region}</span>
-          </div>
+          {renderTooltip ? (
+            renderTooltip(tooltip.country)
+          ) : (
+            <>
+              <div className="row">
+                <span>Overall</span>
+                <span className="v">{displayOverall(tooltip.country) ?? "\u2014"}</span>
+              </div>
+              {pillars.map((p) => (
+                <div key={p.key} className="row">
+                  <span>{p.label}</span>
+                  <span className="v">{tooltip.country.scores[p.key] ?? "\u2014"}</span>
+                </div>
+              ))}
+              <div className="row">
+                <span>Region</span>
+                <span className="v">{regionLabel[tooltip.country.region] ?? tooltip.country.region}</span>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>

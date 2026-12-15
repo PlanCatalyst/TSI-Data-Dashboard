@@ -8,8 +8,9 @@ Run order:
        indicators/indicators.yaml.
     3. Builds meta/countries/timeseries dicts, validates against the contract,
        uploads to the dashboard-public Azure container under /v1/.
-    4. Uploads payload files first (countries.json, timeseries.json, optional
-       projections.json), then meta.json LAST. Frontend readiness is keyed off
+    4. Uploads payload files first (countries.json, timeseries.json, then
+       projections.json gzip-compressed when forecasts are enabled), then
+       meta.json LAST. Frontend readiness is keyed off
        meta.json, so a mid-payload failure never writes meta and the previous
        live snapshot stays marked ready. Optional manifest.json is bookkeeping
        after meta.
@@ -33,9 +34,11 @@ from pathlib import Path
 from typing import Any, Optional
 from datetime import datetime, timezone
 
+import gzip
+import json
+
 import pandas as pd
 import yaml
-import json
 
 import os
 
@@ -66,7 +69,11 @@ TimeseriesPayload = dict[str, dict[str, list[Optional[float]]]]
 # (mspi_inc, mspi_frag, mspi_debt, mspi_conc) and the indicator-level
 # `aggregate` flag. 28 -> 32 indicators; existing consumers that ignore new
 # indicator keys and the new field keep reading valid payloads.
-CONTRACT_VERSION = "1.1.0"
+# 1.2.0 (2026-12-14): additive to meta.json. meta.projections carries the
+# outlook fields and per-indicator publish test (contract section 2), and
+# projections.json is the section 8 outlook object.
+CONTRACT_VERSION = "1.2.0"
+PROJECTIONS_DISABLED_NOTE = "Forecasts are not available in this release."
 PUBLISH_PREFIX_DEFAULT = "v1/"
 DASHBOARD_CONTAINER_DEFAULT = "dashboard-public"
 SCORING_DIRECTION = "higher_is_better"
@@ -178,17 +185,17 @@ def load_inputs(
     repo_root: Path,
     pipeline_run_id: str,
     years: Optional[list[int]] = None,
-
+    validated_dir: Optional[Path] = None,
 ) -> PublishInputs:
-    
+    validated = Path(validated_dir) if validated_dir else repo_root / "data" / "interim" / "validated"
     yaml_indicators = repo_root / "indicators" / "indicators.yaml"
     data = yaml.safe_load(yaml_indicators.read_text(encoding="utf-8"))
     df_country_codes = pd.read_csv(repo_root / "indicators" / "country_codes.csv")
-    df_pillar_scores = pd.read_csv(repo_root / "data" / "interim" / "validated" / "pillarscores.csv")
-    df_subdomain_scores = pd.read_csv(repo_root / "data" / "interim" / "validated" / "subdomainscores.csv")
-    df_indicator_scores = pd.read_csv(repo_root / "data" / "interim" / "validated" / "Indicator_Scores_Full.csv")
+    df_pillar_scores = pd.read_csv(validated / "pillarscores.csv")
+    df_subdomain_scores = pd.read_csv(validated / "subdomainscores.csv")
+    df_indicator_scores = pd.read_csv(validated / "Indicator_Scores_Full.csv", low_memory=False)
 
-    status_path = repo_root / "data" / "interim" / "validated" / INDICATOR_STATUS_FILENAME
+    status_path = validated / INDICATOR_STATUS_FILENAME
     df_status = (
         pd.read_csv(status_path, dtype=str, keep_default_na=False)
         if status_path.exists()
@@ -300,11 +307,7 @@ def build_meta(inputs: PublishInputs) -> MetaPayload:
         "pipelineRunId": inputs.pipeline_run_id,
         "scoringDirection": SCORING_DIRECTION,
         "years": inputs.years,
-        "projections": {
-            "enabled": False,
-            "firstProjectedYear": None,
-            "note": "Projection band coming soon.",
-        },
+        "projections": disabled_projections_meta(),
         "regions": _REGIONS,
         "pillars": pillars,
         "subdomains": subdomains,
@@ -453,7 +456,7 @@ def _filter_for_composites(df: pd.DataFrame) -> pd.DataFrame:
         g = _prefer_aggregate_value(g, "education_level", "_T")
         # Age: if ALLAGE exists for this indicator, prefer it; otherwise keep
         # the age bands that are present (e.g., <5Y for child indicators).
-        age_values = g["age"].dropna().unique()
+        age_values = g["age"].dropna().unique() if "age" in g.columns else []
         if "ALLAGE" in age_values:
             g = g[g["age"] == "ALLAGE"]
         groups.append(g)
@@ -507,48 +510,107 @@ def build_timeseries(inputs: PublishInputs) -> TimeseriesPayload:
 
 
 # ---------------------------------------------------------------------------
-# Projections (§8): wire PR B emit into the publish path
+# Projections (contract sections 2 and 8)
 # ---------------------------------------------------------------------------
 
 
-def load_projection_rows(repo_root: Path) -> Optional[list[dict]]:
-    """Load PR B forecast CSV if present; return §8 rows or None when absent."""
-    from projections.process_data import (
-        FORECASTS_RELATIVE_PATH,
-        load_forecast_rows_from_csv,
-        projection_contract_rows,
-    )
+def disabled_projections_meta() -> Json:
+    """meta.projections when forecasts are off or the forecast stage failed."""
+    return {
+        "enabled": False,
+        "firstProjectedYear": None,
+        "note": PROJECTIONS_DISABLED_NOTE,
+        "lastObservedYear": None,
+        "outlookYear": None,
+        "horizonYears": None,
+        "maxHorizon": None,
+        "bandLevel": None,
+        "materialChange": None,
+        "likelyThreshold": None,
+        "hitRateTolerance": None,
+        "maxErrorVsNoChange": None,
+        "model": None,
+        "calibratedRunId": None,
+        "indicators": {},
+    }
 
-    csv_path = repo_root / FORECASTS_RELATIVE_PATH
-    if not csv_path.exists():
+
+def _finite_or_none(v: Optional[float]) -> Optional[float]:
+    if v is None or v != v or v in (float("inf"), float("-inf")):
         return None
-    return projection_contract_rows(load_forecast_rows_from_csv(csv_path))
+    return float(v)
 
 
-def apply_projections_meta(
+def _plain_number(v: float):
+    """2.0 -> 2, so settings numbers read in meta as they are written in settings.yaml."""
+    f = float(v)
+    return int(f) if f.is_integer() else f
+
+
+def build_projections_meta(run: Any) -> Json:
+    """meta.projections for a finished forecast stage (``ForecastRun``)."""
+    s = run.settings
+    return {
+        "enabled": True,
+        "firstProjectedYear": run.last_observed_year + 1,
+        "note": "",
+        "lastObservedYear": run.last_observed_year,
+        "outlookYear": run.outlook_year,
+        "horizonYears": s.horizon_years,
+        "maxHorizon": s.max_horizon,
+        "bandLevel": _plain_number(s.band_level),
+        "materialChange": _plain_number(s.material_change),
+        "likelyThreshold": _plain_number(s.likely_threshold),
+        "hitRateTolerance": _plain_number(s.hit_rate_tolerance),
+        "maxErrorVsNoChange": _plain_number(s.max_error_vs_no_change),
+        "model": s.model,
+        "calibratedRunId": run.run_id,
+        "indicators": {
+            key: {
+                "status": ind.status,
+                "hitRate": _finite_or_none(ind.hit_rate),
+                "errorVsNoChange": _finite_or_none(ind.error_vs_no_change),
+                "checks": int(ind.checks),
+                "failedTest": ind.failed_test,
+                "trackRecord": ind.track_record,
+            }
+            for key, ind in run.indicators.items()
+        },
+    }
+
+
+def build_projections(
+    run: Any,
     meta: MetaPayload,
-    projection_rows: list[dict],
-    *,
-    enable: bool = True,
-) -> MetaPayload:
-    """Optionally flip ``meta.projections.enabled`` only. Note copy unchanged."""
-    years = [
-        int(r["year"])
-        for r in projection_rows
-        if r.get("year") is not None and r.get("status") == "forecast"
-    ]
-    # Fall back to any row year (unavailable still has a calendar year).
-    if not years:
-        years = [int(r["year"]) for r in projection_rows if r.get("year") is not None]
-    first = min(years) if years else None
-    projections = dict(meta.get("projections") or {})
-    # Do not invent new note copy. Keep whatever build_meta already set.
-    if enable:
-        projections["enabled"] = True
-        projections["firstProjectedYear"] = first
-    meta = dict(meta)
-    meta["projections"] = projections
-    return meta
+    countries: CountriesPayload,
+    timeseries: TimeseriesPayload,
+) -> Json:
+    """projections.json: one record per iso3 in countries.json and indicator key
+    in meta.indicators. A country the forecast stage did not see gets an
+    ``unavailable`` (or ``held_back``) record with its last published score."""
+    from src.forecasting.engine import public_record
+
+    years = meta["years"]
+    held = {k for k, v in meta["projections"]["indicators"].items() if v["status"] == "held_back"}
+    series: dict[str, dict[str, Json]] = {}
+    for c in countries:
+        iso3 = c["iso3"]
+        series[iso3] = {}
+        for ind in meta["indicators"]:
+            key = ind["key"]
+            outcome = run.series.get((iso3, key))
+            if outcome is not None:
+                series[iso3][key] = public_record(outcome)
+                continue
+            arr = timeseries.get(iso3, {}).get(key) or []
+            last = max((i for i, v in enumerate(arr) if v is not None), default=None)
+            series[iso3][key] = {
+                "status": "held_back" if key in held else "unavailable",
+                "lastYear": years[last] if last is not None else None,
+                "lastValue": arr[last] if last is not None else None,
+                "years": None, "value": None, "lo": None, "hi": None, "p": None, "outlook": None,
+            }
+    return {"pipelineRunId": meta["pipelineRunId"], "outlookYear": run.outlook_year, "series": series}
 
 
 # ---------------------------------------------------------------------------
@@ -560,8 +622,10 @@ def validate_payload(
     meta: MetaPayload,
     countries: CountriesPayload,
     timeseries: TimeseriesPayload,
+    projections: Optional[Json] = None,
 ) -> None:
-    
+    """Contract section 7. When ``projections`` is given, also section 8
+    "Validation"; a failure raises before anything is uploaded."""
     expected_indicators = {ind["key"] for ind in meta["indicators"]}
     num_years = len(meta["years"])
 
@@ -656,6 +720,15 @@ def validate_payload(
             if status != STATUS_SCORED and has_value:
                 raise ValueError(f"countries[{iso3}].indicatorStatus[{key}] is {status!r} but timeseries has values")
 
+    # Rule 6 (contract section 7 item 6 and section 8 "Validation").
+    enabled = (meta.get("projections") or {}).get("enabled") is True
+    if projections is not None:
+        from src.projections.validate import validate_projections
+
+        validate_projections(meta, countries, timeseries, projections)
+    elif enabled:
+        raise ValueError("meta.projections.enabled is true but no projections.json is published")
+
 
 # ---------------------------------------------------------------------------
 # Upload
@@ -669,80 +742,57 @@ def publish(
     prefix: str = PUBLISH_PREFIX_DEFAULT,
     *,
     dry_run: bool = False,
-    include_projections: Optional[bool] = None,
-    enable_projections: Optional[bool] = None,
-    projection_rows: Optional[list[dict]] = None,
     upload_fn: Optional[Any] = None,
+    forecast: Optional[Any] = None,
+    validated_dir: Optional[Path] = None,
+    output_dir: Optional[Path] = None,
 ) -> None:
     """Build, validate, and publish contract JSON.
 
-    Atomicity: payload files (countries / timeseries / optional projections)
-    upload first; ``meta.json`` is written LAST. Inject ``upload_fn`` in tests
-    to prove meta-last ordering (and that meta is skipped on mid-payload fail).
+    ``forecast`` is the forecast stage's ``ForecastRun``. With it,
+    meta.projections is enabled and projections.json is published; without
+    it (forecasts off or the stage failed), meta.projections is the disabled
+    shape and projections.json is not uploaded.
 
-    Projection rows come from PR B's emit (forecasts CSV or an explicit list).
-    Every published projection row is gated by ``src.projections.validate_payload``,
-    with no re-implementation of gates here.
+    Every file is validated before the first upload. Atomicity: payload files
+    (countries, timeseries, projections) upload first; ``meta.json`` is written
+    LAST. projections.json is uploaded gzip-compressed with
+    ``Content-Encoding: gzip``; a dry run writes plain JSON. Inject
+    ``upload_fn`` in tests to record uploads.
     """
     load_dotenv()
-    inputs = load_inputs(repo_root, pipeline_run_id)
+    inputs = load_inputs(repo_root, pipeline_run_id, validated_dir=validated_dir)
     meta = build_meta(inputs)
     countries = build_countries(inputs)
     timeseries = build_timeseries(inputs)
-    validate_payload(meta, countries, timeseries)
-
-    # Resolve projection rows (PR B §8 emit).
-    if projection_rows is None and include_projections is not False:
-        projection_rows = load_projection_rows(repo_root)
-    if include_projections is False:
-        projection_rows = None
-
-    published_projections: Optional[list[dict]] = None
-    if projection_rows is not None:
-        # Import A's validator. Do not invent or re-gate thresholds here.
-        from src.projections import (
-            GATE_REASONS,
-            UX_UNAVAILABLE_COPY,
-            validate_payload as validate_projection_payload,
-        )
-
-        # Defence: unavailable reasons must stay in GATE_REASONS; UX copy fixed.
-        _ = UX_UNAVAILABLE_COPY  # re-exported constant for callers / docs
-        for row in projection_rows:
-            reason = row.get("unavailable_reason")
-            if row.get("status") == "unavailable" or row.get("record_type") == "unavailable":
-                if reason not in GATE_REASONS:
-                    raise ValueError(
-                        f"unavailable_reason {reason!r} not in GATE_REASONS "
-                        f"(UX copy remains {UX_UNAVAILABLE_COPY!r})"
-                    )
-        validate_projection_payload(projection_rows)
-        published_projections = projection_rows
-        flip = True if enable_projections is None else bool(enable_projections)
-        meta = apply_projections_meta(meta, published_projections, enable=flip)
-
-    # Payload files first. meta.json is the readiness marker and goes last.
-    payload_pairs: list[tuple[str, Any]] = [
-        ("countries.json", countries),
-        ("timeseries.json", timeseries),
-    ]
-    if published_projections is not None:
-        payload_pairs.append(("projections.json", published_projections))
+    projections: Optional[Json] = None
+    if forecast is not None:
+        meta["projections"] = build_projections_meta(forecast)
+        projections = build_projections(forecast, meta, countries, timeseries)
+    validate_payload(meta, countries, timeseries, projections)
 
     def _dumps(obj: Any) -> bytes:
-        return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
 
-    payload_files = [(name, _dumps(obj)) for name, obj in payload_pairs]
+    plain_files: list[tuple[str, bytes]] = [
+        ("countries.json", _dumps(countries)),
+        ("timeseries.json", _dumps(timeseries)),
+    ]
+    if projections is not None:
+        plain_files.append(("projections.json", _dumps(projections)))
     meta_bytes = _dumps(meta)
 
     if dry_run and upload_fn is None:
-        output_dir = repo_root / "data" / "organized" / prefix
-        output_dir.mkdir(parents=True, exist_ok=True)
-        # Mirror Azure order: payloads then meta last.
-        for name, data in payload_files:
-            (output_dir / name).write_bytes(data)
-        (output_dir / "meta.json").write_bytes(meta_bytes)
-        print(f"Dry run complete. Files written to {output_dir} (meta.json last)")
+        out = Path(output_dir) if output_dir else repo_root / "data" / "organized" / prefix
+        out.mkdir(parents=True, exist_ok=True)
+        # Mirror Azure order: payloads then meta last. A stale projections.json
+        # from an earlier run must not sit beside a disabled meta.json.
+        if projections is None and (out / "projections.json").exists():
+            (out / "projections.json").unlink()
+        for name, data in plain_files:
+            (out / name).write_bytes(data)
+        (out / "meta.json").write_bytes(meta_bytes)
+        print(f"Dry run complete. Files written to {out} (meta.json last)")
         return
 
     # Azure upload. Validate credentials before attempting any upload,
@@ -763,6 +813,17 @@ def publish(
         content_type="application/json; charset=utf-8",
         cache_control="public, max-age=3600",
     )
+    gzip_settings = ContentSettings(
+        content_type="application/json; charset=utf-8",
+        content_encoding="gzip",
+        cache_control="public, max-age=3600",
+    )
+    payload_files: list[tuple[str, bytes, Any]] = []
+    for name, data in plain_files:
+        if name == "projections.json":
+            payload_files.append((name, gzip.compress(data, mtime=0), gzip_settings))
+        else:
+            payload_files.append((name, data, blob_settings))
 
     written = upload_payloads_then_meta(
         upload_fn,
@@ -781,7 +842,7 @@ def publish(
         "schemaVersion": CONTRACT_VERSION,
         "publishedAt": datetime.now(timezone.utc).isoformat(),
         "pipelineRunId": pipeline_run_id,
-        "files": [prefix + name for name, _ in payload_pairs] + [prefix + "meta.json"],
+        "files": [prefix + name for name, _ in plain_files] + [prefix + "meta.json"],
     }
     manifest_data = json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
     upload_fn(

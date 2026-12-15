@@ -91,6 +91,17 @@
   --map-stroke: #FFFFFF;
   --map-selected: var(--n-900);
 
+  /* ---- Colour: outlook (indicator outlooks) ----
+     WHY: better uses the brand blue and worse the high-need orange, so the
+     direction reads before the legend does; steady is neutral. Uncertain is
+     a hatch of --o-hatch over --o-null, so it differs from Steady in
+     greyscale. Label text always sits beside the colour. */
+  --o-better: #0079C1;  --o-better-tint: #E6F3FB;
+  --o-steady: #8A96A3;  --o-steady-tint: #EDF0F3;
+  --o-worse:  #D96F2A;  --o-worse-tint:  #FBEADF;
+  --o-hatch:  #A9B3BD;
+  --o-null:   var(--map-null);
+
   /* ---- Type ---- */
   --f-display: "Montserrat", "Segoe UI", Arial, sans-serif;
   --f-body:    "Inter", "Segoe UI", Arial, sans-serif;
@@ -240,6 +251,22 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .chip--moderate { background: var(--need-moderate-tint); color: var(--need-moderate-ink); }
 .chip--high     { background: var(--need-high-tint);     color: var(--need-high-ink); }
 .chip--severe   { background: var(--need-severe-tint);   color: var(--need-severe-ink); }
+/* Outlook chip (indicator outlooks): label, then the leading chance. Uncertain
+   uses the hatch so it differs from Steady in greyscale; "none" is for held
+   back and unavailable outlooks. */
+.chip--improving { background: var(--o-better-tint); color: var(--n-900); }
+.chip--improving::before { background: var(--o-better); }
+.chip--steady { background: var(--o-steady-tint); color: var(--n-900); }
+.chip--steady::before { background: var(--o-steady); }
+.chip--worsening { background: var(--o-worse-tint); color: var(--n-900); }
+.chip--worsening::before { background: var(--o-worse); }
+.chip--uncertain { background: var(--n-50); color: var(--n-900); }
+.chip--uncertain::before { background: repeating-linear-gradient(135deg, var(--o-hatch) 0 2px, var(--o-null) 2px 4px); box-shadow: inset 0 0 0 1px var(--o-hatch); }
+.chip--none { background: transparent; color: var(--n-600); box-shadow: inset 0 0 0 1px var(--n-200); }
+.chip--none::before { display: none; }
+.chip__chance { font: var(--t-small); letter-spacing: 0; text-transform: none; color: var(--n-600); font-variant-numeric: tabular-nums; }
+/* Map and legend fill for an Uncertain outlook. */
+.outlook-hatch { background: repeating-linear-gradient(135deg, var(--o-hatch) 0 2px, var(--o-null) 2px 5px); }
 .badge {
   display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2);
   font: var(--t-eyebrow); letter-spacing: var(--track-eyebrow); text-transform: uppercase;
@@ -320,6 +347,20 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .seg-btn:hover { background: var(--n-200); }
 .seg-btn[aria-checked="true"] { background: var(--pc-blue); color: var(--n-0); }
 .seg-btn:focus-visible { outline: none; box-shadow: var(--focus); position: relative; z-index: 1; }
+.seg-btn[aria-disabled="true"], .seg-btn[aria-disabled="true"]:hover { color: var(--n-400); background: var(--n-50); cursor: not-allowed; }
+
+/* Select field (design system: "Select field"): a label above a native
+   select or range input. Used for long lists such as the outlook indicator
+   picker, where a segmented control would not fit. */
+.field { display: grid; gap: var(--sp-1); min-width: 0; }
+.field--grow { flex: 1 1 220px; }
+.field select {
+  min-height: 36px; padding: 0 var(--sp-2); border: var(--rule-strong); border-radius: var(--radius);
+  background: var(--n-0); color: var(--n-900); font: var(--t-body); max-width: 100%;
+}
+.field select:focus-visible { outline: none; border-color: var(--pc-blue); box-shadow: var(--focus); }
+.field select:disabled { color: var(--n-400); background: var(--n-50); cursor: not-allowed; }
+.field input[type="range"] { width: 100%; accent-color: var(--pc-blue); min-height: 28px; }
 
 /* ---- Disclosure ---- */
 /* Disclosure (design system: "Disclosure").
@@ -587,6 +628,16 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
       <p class="ds-note">Primary is for the one action that moves the user forward on a view. Panel chrome uses ghost icon buttons. Hover darkens, press goes navy, focus shows the ring.</p>
     </div>
 
+    <div class="spec"><span class="label">Select field · one choice from a long list</span>
+      <div class="ds-row" style="align-items:end">
+        <label class="field"><span class="eyebrow">Indicator</span>
+          <select><optgroup label="Healthcare"><option>Under-five mortality rate</option><option>Maternal mortality ratio (not forecast)</option></optgroup></select>
+        </label>
+        <label class="field field--grow"><span class="eyebrow">Momentum</span><input type="range" min="0" max="1" step="0.1" value="0.5"></label>
+      </div>
+      <p class="ds-note">A label above a native select, grouped by pillar with optgroup when the list is long. Use the Segmented control for a few options and this field for many. Disabled shows the grey fill.</p>
+    </div>
+
     <div class="spec"><span class="label">Segmented control · one choice from a few</span>
       <div class="ds-grid" style="grid-template-columns:1fr">
         <div class="seg" role="radiogroup" aria-label="Short labels">
@@ -626,6 +677,14 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
         <span class="badge badge--outscope">Out of scope</span>
         <span class="badge">Latest 2024</span>
       </div>
+      <div class="ds-row">
+        <span class="chip chip--improving">Improving <span class="chip__chance">71%</span></span>
+        <span class="chip chip--steady">Steady <span class="chip__chance">68%</span></span>
+        <span class="chip chip--worsening">Worsening <span class="chip__chance">74%</span></span>
+        <span class="chip chip--uncertain">Uncertain <span class="chip__chance">48% better</span></span>
+        <span class="chip chip--none">Not forecast</span>
+      </div>
+      <p class="ds-note"><b>Outlook chip.</b> Label first, then the chance of that outcome. Uncertain shows the leading outcome with its chance. Not forecast covers held back indicators and series without a forecast. Built by <code>components/scores/OutlookChip</code>; do not build another.</p>
     </div>
 
     <div class="spec"><span class="label">Nav · underline, no pills</span>

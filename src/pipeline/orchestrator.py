@@ -1,14 +1,18 @@
 """
-Orchestrates the entire data pipeline: fetch, clean, score, upload, publish.
+Orchestrates the entire data pipeline: fetch, clean, score, validate,
+forecast, publish.
 
 Created and run by run_pipeline.py. The last line of output is always one of
 
     PIPELINE RUN COMPLETE: published v1 snapshot <run id>, <n> countries
     PIPELINE RUN COMPLETE: dry run, snapshot <run id> written locally, <n> countries
     PIPELINE RUN FAILED: <stage> <reason>; previous /v1/ snapshot unchanged
+    forecasts not published: forecast <phase> <reason>
 
 so a non-engineer reading the Azure job log knows what happened
-(requirements v2, REQ3.5 and REQ3.6).
+(requirements v2, REQ3.5 and REQ3.6). The last form follows the completion
+line when the historical files published but the forecast stage failed: the
+run published with meta.projections.enabled false (contract section 8).
 """
 from __future__ import annotations
 
@@ -32,6 +36,9 @@ from src.upload.azure_credential import azure_configured, credential_kind
 from src.validation import DataQualityError, run_validation
 from src.upload.upload_validated import UploadValidated
 from src.upload.publish_dashboard import publish as publish_dashboard
+from src.forecasting.stage import ForecastStageError, run_forecast_stage
+from src.forecasting.archive import scorecard_table
+from src.projections.validate import ProjectionValidationError
 
 
 # Runtime toggles can be overridden by environment so the container image
@@ -51,6 +58,15 @@ def _env_bool(name: str, default: bool) -> bool:
     if raw is None or raw.strip() == "":
         return default
     return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _forecast_failure(exc: Exception) -> str:
+    """``forecast <phase> <reason>`` for the final log line."""
+    if isinstance(exc, ForecastStageError):
+        return f"forecast {exc.phase} {exc.reason}"
+    if isinstance(exc, ProjectionValidationError):
+        return f"forecast projection validation {exc}"
+    return f"forecast {type(exc).__name__}: {exc}"
 
 
 def _count_countries(root: Path, paths_cfg: dict) -> int | None:
@@ -108,7 +124,7 @@ class Orchestrator:
         paths_cfg = cfg.get("paths") or {}
         root = project_root()
 
-        defaults = {"fetch_raw": False, "upload_azure": True, "publish_dashboard": True, "run_forecasts": False, "archive_raw": True}
+        defaults = {"fetch_raw": False, "upload_azure": True, "publish_dashboard": True, "run_forecasts": True, "archive_raw": True}
         for key, env in _ENV_OVERRIDES.items():
             runtime_cfg[key] = _env_bool(env, bool(runtime_cfg.get(key, defaults[key])))
         fetch_raw = runtime_cfg["fetch_raw"]
@@ -173,26 +189,48 @@ class Orchestrator:
         set_stage("upload validated")
         UploadValidated(self.config_path, runtime=runtime_cfg).upload()
 
-        # FORECASTS (default off). Must precede publish.
-        if runtime_cfg.get("run_forecasts", False):
-            set_stage("forecasts")
-            from projections.process_data import ProcessData
+        live = bool(runtime_cfg.get("upload_azure", False)) and azure_configured()
 
-            ProcessData(self.config_path).process()
+        # FORECASTS: fit, calibrate, test, score the bands, validate, archive.
+        # A failure here never blocks the historical refresh: the run
+        # publishes with projections disabled and says so on its last line.
+        forecast = None
+        forecast_failed: str | None = None
+        if runtime_cfg.get("run_forecasts", False):
+            set_stage("forecast")
+            try:
+                forecast = run_forecast_stage(cfg, root, run_id, upload_archive=live, log=print)
+            except Exception as exc:  # noqa: BLE001  isolated by design
+                traceback.print_exc()
+                forecast_failed = _forecast_failure(exc)
+                print(f"forecast stage failed, publishing without forecasts: {forecast_failed}", flush=True)
 
         # PUBLISH contract JSON. Validation gates the upload; meta.json last.
-        live = False
         if runtime_cfg.get("publish_dashboard", True):
             set_stage("publish")
             publish_cfg = cfg.get("publish") or {}
-            live = bool(runtime_cfg.get("upload_azure", False)) and azure_configured()
-            publish_dashboard(
+            publish_args = dict(
                 repo_root=root,
                 pipeline_run_id=run_id,
                 target_container=publish_cfg.get("dashboard_container_name", "dashboard-public"),
                 prefix=publish_cfg.get("dashboard_prefix", "v1/"),
                 dry_run=not live,
             )
+            try:
+                publish_dashboard(**publish_args, forecast=forecast)
+            except ProjectionValidationError as exc:
+                # Every file is validated before the first upload, so nothing
+                # was written: publish the history alone.
+                if forecast is None:
+                    raise
+                forecast_failed = _forecast_failure(exc)
+                forecast = None
+                print(f"projections.json failed validation, publishing without forecasts: {exc}", flush=True)
+                publish_dashboard(**publish_args, forecast=None)
+
+        if forecast is not None:
+            for line in scorecard_table(forecast):
+                print(line, flush=True)
 
         n = _count_countries(root, paths_cfg)
         count = f"{n} countries" if n is not None else "country count unavailable"
@@ -200,4 +238,6 @@ class Orchestrator:
             print(f"PIPELINE RUN COMPLETE: published v1 snapshot {run_id}, {count}", flush=True)
         else:
             print(f"PIPELINE RUN COMPLETE: dry run, snapshot {run_id} written locally, {count}", flush=True)
+        if forecast_failed:
+            print(f"forecasts not published: {forecast_failed}", flush=True)
         return 0

@@ -111,7 +111,7 @@ export function ScoringCurves() {
       <p className="wiki-viz-lead">{fam.rule}</p>
       <div className="wiki-curve-controls">
         {members.length > 1 ? (
-          <label className="wiki-field">
+          <label className="field">
             <span className="small">Indicator</span>
             <select
               value={row.key}
@@ -127,7 +127,7 @@ export function ScoringCurves() {
         ) : (
           <p className="small">{shortLabel(indicatorLabel(meta, row.key), 72)}</p>
         )}
-        <label className="wiki-field wiki-field--grow">
+        <label className="field field--grow">
           <span className="small">
             {fam.axis}: <b className="num">{value}</b> <span>({row.unit})</span>
           </span>
