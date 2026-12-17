@@ -61,12 +61,17 @@
 
   /* ---- Colour: outlook (indicator outlooks) ----
      WHY: better uses the brand blue and worse the high-need orange, so the
-     direction reads before the legend does; steady is neutral. Uncertain is
-     a hatch of --o-hatch over --o-null, so it differs from Steady in
-     greyscale. Label text always sits beside the colour. */
+     direction reads before the legend does; steady is neutral. Lightness
+     also differs, so the classes separate in greyscale and for colour-blind
+     readers: worse is darkest (luminance 0.09), then better (0.18), then
+     steady (0.32), then the hatch stripe (0.44) and no forecast (0.86).
+     Every pair of better, steady and worse is at least 1.6:1. Worse is
+     darkest to match the map, where darker means more need. Uncertain is a
+     hatch of --o-hatch over --o-null, so it differs from Steady by pattern
+     as well as lightness. Label text always sits beside the colour. */
   --o-better: #0079C1;  --o-better-tint: #E6F3FB;
-  --o-steady: #8A96A3;  --o-steady-tint: #EDF0F3;
-  --o-worse:  #D96F2A;  --o-worse-tint:  #FBEADF;
+  --o-steady: #8F9BA8;  --o-steady-tint: #EDF0F3;
+  --o-worse:  #8A400F;  --o-worse-tint:  #FBEADF;
   --o-hatch:  #A9B3BD;
   --o-null:   var(--map-null);
 

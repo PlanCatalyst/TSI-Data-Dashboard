@@ -102,14 +102,17 @@ describe("Explore outlook columns", () => {
     expect((screen.getByLabelText("Outlook indicator") as HTMLSelectElement).value).toBe("uhc");
   });
 
-  it("shows Not forecast and a link to the About section for a held-back indicator", async () => {
+  it("lists only indicators with a published forecast and never opens on a held-back one", async () => {
     stubFetchOk();
     setOutlookIndicator("mmr");
     renderPage(<ExplorePage />);
-    await waitFor(() => expect(screen.getAllByText("Not forecast")).toHaveLength(6));
-    expect(screen.getByText(HELD_BACK_COPY, { exact: false })).toBeInTheDocument();
-    const links = screen.getAllByRole("link", { name: "Why?" }).map((a) => a.getAttribute("href"));
-    expect(links).toContain("/about/forecasting");
+    const select = screen.getByLabelText("Outlook indicator") as HTMLSelectElement;
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(["uhc", "u5mr"]);
+    // The session pick from the map is held back, so the first forecast indicator is used.
+    expect(select.value).toBe("uhc");
+    await waitFor(() => expect(within(rowOf("KEN")).getByText("Unavailable")).toBeInTheDocument());
+    expect(screen.queryByText("Not forecast")).toBeNull();
+    expect(screen.queryByText(HELD_BACK_COPY, { exact: false })).toBeNull();
     // Rows with no forecast show a dash for the expected change.
     expect(rowOf("KEN").querySelector(".outlook-change .outlook-none")).not.toBeNull();
   });

@@ -145,17 +145,20 @@ Acceptance criteria:
 ### Map: outlook view
 
 - A segmented control above the map switches between Scores (today's view) and Outlook.
-- Outlook view adds an indicator picker grouped by pillar. Default: the last indicator picked in the
-  session, else the first indicator in display order.
+- Outlook view adds an indicator picker grouped by pillar. It lists only indicators with a published
+  forecast. Default: the last indicator picked in the session when it has a forecast, else the first
+  indicator with a forecast in display order. When forecasts are on but no indicator is published,
+  the Outlook segment is disabled with the release note.
 - Fill by outlook label: Improving, Steady, Worsening use the outlook colour tokens; Uncertain uses a
   hatch over the null fill; no forecast uses the null fill. The legend names each class with its
   country count and states "Expected change in score, <lastObservedYear> to <outlookYear>".
 - Tooltip: country, label, the three probabilities, latest score and outlook-year median with band.
-- A held-back indicator stays in the picker, marked "Not forecast"; picking it shows every country in
-  the null fill and a legend line explaining why, with a link to the About section.
 - When `meta.projections.enabled` is false, the Outlook segment is disabled with the note "Forecasts
   are not available in this release" (it is not removed).
-- Clicking a country opens the same panel as Scores view, scrolled to the picked indicator.
+- Clicking a country opens the same panel as Scores view, scrolled to the picked indicator when that
+  country has a forecast for it. Without one, the click selects the country and opens the panel at
+  the top, as in Scores view.
+- Outlook view always runs from the latest data year to the outlook year; the legend states that range.
 
 Acceptance criteria:
 - [ ] Switching between Scores and Outlook keeps the map position, zoom and selected country.
@@ -182,16 +185,20 @@ Acceptance criteria:
   expected change to the outlook year.
 - The column sorts by expected change (outlook-year median minus latest score). Unavailable and held
   back sort last in both directions, like nulls today.
-- The column follows the indicator picker in the side column; without one picked, it uses the
-  indicator chosen on the map in this session, else the first in display order.
+- The column follows the indicator picker in the side column, which lists only indicators with a
+  published forecast; without one picked, it uses the indicator chosen on the map in this session
+  when it has a forecast, else the first indicator with a forecast in display order.
 
 Acceptance criteria:
 - [ ] Sorting the Outlook column ascending lists the largest expected declines first, with no-forecast rows last.
 
 ### Compare
 
-- Under the pillar trend grid, an outlook table: one row per indicator, one column per selected
-  country, each cell a label chip and leading probability.
+- Under the pillar trend grid, an outlook table: one row per indicator with a published forecast,
+  grouped by pillar, one column per selected country, each cell a label chip and leading
+  probability. Held-back indicators have no row, and a pillar with none published has no heading.
+  A line under the table gives the number of indicators not forecast in this release, with a link to
+  the About section.
 
 Acceptance criteria:
 - [ ] With 5 countries selected at 400 px width, the table scrolls horizontally inside its container and the page does not.
@@ -220,7 +227,7 @@ Acceptance criteria:
 |---|---|---|
 | Loading | Any outlook surface on first open | Reserved space at final size with the loading pattern |
 | Disabled release | All | Outlook controls disabled with the release note |
-| Held back indicator | Picker, charts, Explore, Compare | "Not forecast" with an About link |
+| Held back indicator | Country panel charts, Compare note | "Not forecast" with an About link; never offered in a picker or given a Compare row |
 | Unavailable series | One country and indicator | "Forecast unavailable due to insufficient information." |
 | Uncertain | Map, chips | Hatch fill, "Uncertain" chip with the leading probability |
 | Fetch error | Any outlook surface | Scores keep working; outlook shows the error state with retry |

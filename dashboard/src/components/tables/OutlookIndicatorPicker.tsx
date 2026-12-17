@@ -1,8 +1,9 @@
 // Indicator picker for the Explore outlook column. A native select: the list
-// has dozens of indicators, too many for a segmented control.
+// has dozens of indicators, too many for a segmented control. It lists only
+// indicators with a published forecast, so no pick shows an empty column.
 import { useId } from "react";
 
-import { indicatorOutlookStatus } from "../../data/contract/projections";
+import { forecastIndicators } from "../../data/contract/projections";
 import type { MetaPayload } from "../../data/contract/types";
 
 export function OutlookIndicatorPicker({
@@ -19,10 +20,9 @@ export function OutlookIndicatorPicker({
   describedBy?: string;
 }) {
   const id = useId();
-  const optionLabel = (key: string, label: string) =>
-    indicatorOutlookStatus(meta, key) === "held_back" ? `${label} (not forecast)` : label;
+  const options = forecastIndicators(meta);
   const pillarKeys = new Set(meta.pillars.map((p) => p.key));
-  const ungrouped = meta.indicators.filter((i) => !pillarKeys.has(i.pillar));
+  const ungrouped = options.filter((i) => !pillarKeys.has(i.pillar));
 
   return (
     <div className="field outlook-picker">
@@ -35,18 +35,18 @@ export function OutlookIndicatorPicker({
         onChange={(e) => onChange(e.target.value)}
       >
         {meta.pillars.map((p) => {
-          const items = meta.indicators.filter((i) => i.pillar === p.key);
+          const items = options.filter((i) => i.pillar === p.key);
           if (items.length === 0) return null;
           return (
             <optgroup key={p.key} label={p.label}>
               {items.map((i) => (
-                <option key={i.key} value={i.key}>{optionLabel(i.key, i.label)}</option>
+                <option key={i.key} value={i.key}>{i.label}</option>
               ))}
             </optgroup>
           );
         })}
         {ungrouped.map((i) => (
-          <option key={i.key} value={i.key}>{optionLabel(i.key, i.label)}</option>
+          <option key={i.key} value={i.key}>{i.label}</option>
         ))}
       </select>
     </div>

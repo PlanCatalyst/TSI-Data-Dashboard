@@ -7,7 +7,7 @@ import type { MetaPayload, OutlookLabel, OutlookRecord, ProjectionsPayload } fro
 export const UX_UNAVAILABLE_COPY = "Forecast unavailable due to insufficient information." as const;
 /** Shown for every country on an indicator that failed the publish test. */
 export const HELD_BACK_COPY = "This indicator is not forecast" as const;
-/** Shown on disabled outlook controls when meta.projections.enabled is false. */
+/** Shown on disabled outlook controls when the release has no outlooks to show. */
 export const DISABLED_COPY = "Forecasts are not available in this release" as const;
 /** Title and message of the error state where outlooks fail to load; history keeps working. */
 export const OUTLOOK_LOAD_ERROR_TITLE = "Forecasts could not be loaded" as const;
@@ -124,10 +124,30 @@ export function indicatorOutlookStatus(meta: MetaPayload, indicatorKey: string):
   return entry.status;
 }
 
-/** The session pick when it names a known indicator, else the first in display order. */
-export function defaultOutlookIndicator(meta: MetaPayload, sessionPick: string | null): string | null {
-  if (sessionPick && meta.indicators.some((i) => i.key === sessionPick)) return sessionPick;
-  return meta.indicators[0]?.key ?? null;
+/**
+ * Indicators with a published forecast, in picker order: grouped by pillar,
+ * then any indicator outside the pillars. Empty when the release has no outlooks.
+ * Outlook pickers list only these, so they never offer an empty map.
+ */
+export function forecastIndicators(meta: MetaPayload): MetaPayload["indicators"] {
+  const forecast = meta.indicators.filter((i) => indicatorOutlookStatus(meta, i.key) === "forecast");
+  const pillarKeys = meta.pillars.map((p) => p.key);
+  return [
+    ...pillarKeys.flatMap((key) => forecast.filter((i) => i.pillar === key)),
+    ...forecast.filter((i) => !pillarKeys.includes(i.pillar)),
+  ];
+}
+
+/** Whether any outlook can be shown: forecasts are on and at least one indicator passed the publish test. */
+export function outlooksAvailable(meta: MetaPayload): boolean {
+  return forecastIndicators(meta).length > 0;
+}
+
+/** The pick when it has a published forecast, else the first indicator that does; null when none does. */
+export function defaultOutlookIndicator(meta: MetaPayload, pick: string | null): string | null {
+  const options = forecastIndicators(meta);
+  if (pick && options.some((i) => i.key === pick)) return pick;
+  return options[0]?.key ?? null;
 }
 
 /** A projections file is usable only when it comes from the same run as meta.json. */

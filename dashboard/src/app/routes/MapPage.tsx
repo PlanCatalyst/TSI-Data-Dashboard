@@ -15,9 +15,11 @@ import {
   DISABLED_COPY,
   defaultOutlookIndicator,
   getOutlook,
+  forecastIndicators,
   indicatorOutlookStatus,
   outlookClass,
   outlookLegendCounts,
+  outlooksAvailable,
 } from "../../data/contract/projections";
 import type { CountryPayload } from "../../data/contract/types";
 import { SCORE_INTERPRETATION_NOTE_SHORT } from "../../content/data-notes";
@@ -51,7 +53,7 @@ export function MapPage() {
   const [focusIndicator, setFocusIndicator] = useState<string | null>(null);
   const [drawnIso3, setDrawnIso3] = useState<string[]>([]);
 
-  const enabled = Boolean(meta?.projections?.enabled);
+  const enabled = meta ? outlooksAvailable(meta) : false;
   const inOutlook = view === "outlook" && enabled;
   const indicatorKey = meta ? defaultOutlookIndicator(meta, sessionPick) : null;
   const indicator = meta?.indicators.find((i) => i.key === indicatorKey) ?? null;
@@ -112,6 +114,7 @@ export function MapPage() {
 
   if (!meta) return null;
 
+  const pickable = forecastIndicators(meta);
   const selectedCountry = selectedIso3 ? getCountryByIso3(countries, selectedIso3) ?? null : null;
   const drawnCountries = countries.filter((c) => drawnIso3.includes(c.iso3));
 
@@ -126,7 +129,10 @@ export function MapPage() {
       return;
     }
     setSelectedIso3(c.iso3);
-    setFocusIndicator(inOutlook ? indicatorKey : null);
+    // Scroll the panel to the indicator only when this country has a forecast
+    // to show there. Without one the click selects the country, as in Scores.
+    const hasForecast = inOutlook && outlookClass(recordFor(c.iso3)) !== "none";
+    setFocusIndicator(hasForecast ? indicatorKey : null);
   };
 
   return (
@@ -148,15 +154,14 @@ export function MapPage() {
             disabled={!inOutlook}
             onChange={(e) => setSessionPick(e.target.value)}
           >
+            {/* Only indicators with a published forecast: one without shows an empty map. */}
             {meta.pillars.map((p) => {
-              const inds = meta.indicators.filter((i) => i.pillar === p.key);
+              const inds = pickable.filter((i) => i.pillar === p.key);
               if (inds.length === 0) return null;
               return (
                 <optgroup key={p.key} label={p.label}>
                   {inds.map((i) => (
-                    <option key={i.key} value={i.key}>
-                      {indicatorOutlookStatus(meta, i.key) === "held_back" ? `${i.label} (Not forecast)` : i.label}
-                    </option>
+                    <option key={i.key} value={i.key}>{i.label}</option>
                   ))}
                 </optgroup>
               );

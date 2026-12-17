@@ -1,9 +1,11 @@
-// Compare page outlook table: one row per indicator, one column per selected
-// country, each cell an outlook chip. Scrolls sideways inside its own
+// Compare page outlook table: one row per indicator with a published forecast
+// (held-back indicators would be a row of "Not forecast"), one column per
+// selected country, each cell an outlook chip. Scrolls sideways inside its own
 // container so the page never does.
 import { OutlookChip } from "../scores/OutlookChip";
 import { COUNTRY_PALETTE } from "../scores/series-color";
-import { DISABLED_COPY } from "../../data/contract/projections";
+import { ABOUT_FORECASTING_ANCHOR, DISABLED_COPY, forecastIndicators } from "../../data/contract/projections";
+import { WhyLink } from "../scores/WhyLink";
 import type { CountryPayload, MetaPayload } from "../../data/contract/types";
 import { OutlookStateNote } from "./OutlookCells";
 import { outlookRecordFor, useOutlookSurface } from "./useOutlookSurface";
@@ -13,10 +15,12 @@ export function OutlookCompareTable({ meta, countries }: { meta: MetaPayload; co
   const { lastObservedYear, outlookYear } = meta.projections;
   const years = lastObservedYear != null && outlookYear != null ? `${lastObservedYear} to ${outlookYear}` : null;
 
+  const rows = forecastIndicators(meta);
+  const notForecast = meta.indicators.length - rows.length;
   const pillarKeys = new Set(meta.pillars.map((p) => p.key));
   const groups = [
-    ...meta.pillars.map((p) => ({ key: p.key, label: p.label, items: meta.indicators.filter((i) => i.pillar === p.key) })),
-    { key: "_other", label: "Other", items: meta.indicators.filter((i) => !pillarKeys.has(i.pillar)) },
+    ...meta.pillars.map((p) => ({ key: p.key, label: p.label, items: rows.filter((i) => i.pillar === p.key) })),
+    { key: "_other", label: "Other", items: rows.filter((i) => !pillarKeys.has(i.pillar)) },
   ].filter((g) => g.items.length > 0);
 
   return (
@@ -61,6 +65,12 @@ export function OutlookCompareTable({ meta, countries }: { meta: MetaPayload; co
             </tbody>
           </table>
         </div>
+      )}
+      {status === "ready" && notForecast > 0 && (
+        <p className="small outlook-note-text outlook-cmp-note">
+          {notForecast === 1 ? "1 indicator is" : `${notForecast} indicators are`} not forecast in this release.{" "}
+          <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we test forecasts" />
+        </p>
       )}
     </div>
   );

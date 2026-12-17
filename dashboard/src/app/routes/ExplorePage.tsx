@@ -93,11 +93,9 @@ export function ExplorePage() {
   if (!meta) return null;
 
   // The outlook column follows the picker here, then the indicator picked on
-  // the map in this session, then the first indicator in display order.
-  const outlookIndicator =
-    pickedIndicator && meta.indicators.some(i => i.key === pickedIndicator)
-      ? pickedIndicator
-      : defaultOutlookIndicator(meta, sessionIndicator);
+  // the map in this session, then the first indicator with a published
+  // forecast. The picker lists only those, so a pick here is always one.
+  const outlookIndicator = defaultOutlookIndicator(meta, pickedIndicator ?? sessionIndicator);
   const outlookStatus = outlookIndicator ? indicatorOutlookStatus(meta, outlookIndicator) : "disabled";
   const { lastObservedYear, outlookYear } = meta.projections;
   const outlookYears = lastObservedYear != null && outlookYear != null ? `${lastObservedYear} to ${outlookYear}` : null;

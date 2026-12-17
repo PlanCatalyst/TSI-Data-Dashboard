@@ -5,11 +5,13 @@ import {
   compareExpectedChange,
   defaultOutlookIndicator,
   expectedChange,
+  forecastIndicators,
   getOutlook,
   indicatorOutlookStatus,
   leadingChance,
   outlookClass,
   outlookLegendCounts,
+  outlooksAvailable,
   projectionsMatchMeta,
 } from "../projections";
 import { ISO3S, RUN_ID, makeDisabledMeta, makeMeta, makeProjections } from "../../../test/fixtures/outlooks";
@@ -104,13 +106,42 @@ describe("indicatorOutlookStatus", () => {
   });
 });
 
+describe("forecastIndicators", () => {
+  it("lists only indicators with a published forecast, in display order", () => {
+    expect(forecastIndicators(makeMeta()).map((i) => i.key)).toEqual(["uhc", "u5mr"]);
+  });
+  it("is empty when forecasts are off", () => {
+    expect(forecastIndicators(makeDisabledMeta())).toEqual([]);
+  });
+});
+
+describe("outlooksAvailable", () => {
+  it("is true when at least one indicator has a published forecast", () => {
+    expect(outlooksAvailable(makeMeta())).toBe(true);
+  });
+  it("is false when forecasts are off or every indicator is held back", () => {
+    expect(outlooksAvailable(makeDisabledMeta())).toBe(false);
+    const allHeld = makeMeta({ indicators: { mmr: makeMeta().projections.indicators!.mmr } });
+    expect(outlooksAvailable(allHeld)).toBe(false);
+  });
+});
+
 describe("defaultOutlookIndicator", () => {
-  it("uses the session pick when it is a known indicator", () => {
+  it("uses the pick when it has a published forecast", () => {
     expect(defaultOutlookIndicator(makeMeta(), "u5mr")).toBe("u5mr");
   });
-  it("falls back to the first indicator in display order", () => {
+  it("falls back to the first indicator with a published forecast", () => {
     expect(defaultOutlookIndicator(makeMeta(), null)).toBe("uhc");
     expect(defaultOutlookIndicator(makeMeta(), "gone")).toBe("uhc");
+    expect(defaultOutlookIndicator(makeMeta(), "mmr")).toBe("uhc");
+  });
+  it("skips a first indicator that is held back", () => {
+    const meta = makeMeta();
+    const uhcHeld = makeMeta({ indicators: { ...meta.projections.indicators, uhc: meta.projections.indicators!.mmr } });
+    expect(defaultOutlookIndicator(uhcHeld, null)).toBe("u5mr");
+  });
+  it("is null when no indicator has a forecast", () => {
+    expect(defaultOutlookIndicator(makeDisabledMeta(), "u5mr")).toBeNull();
   });
 });
 

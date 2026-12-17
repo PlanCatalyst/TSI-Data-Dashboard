@@ -33,12 +33,20 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 | Pipeline | The refresh log prints the scorecard table before the completion line | `test_pipeline.py::test_successful_run_prints_scorecard_before_completion_line` | Pass |
 | Map | Switching Scores and Outlook keeps position, zoom and selected country | `MapPage.test.tsx` "keeps the map position, zoom and selected country" | Pass |
 | Map | With u5mr picked, legend counts add up to the countries drawn | `MapPage.test.tsx` "legend counts add up", `projections.test.ts` `outlookLegendCounts` | Pass |
-| Map | Uncertain is distinguishable from Steady in greyscale | `MapPage.test.tsx` "fills Uncertain countries with the hatch pattern" | Pass (pattern assigned); visual check needs a browser |
+| Map | Uncertain is distinguishable from Steady in greyscale | `MapPage.test.tsx` "fills Uncertain countries with the hatch pattern", browser check 2 | Pass |
 | Map | With projections disabled, the Outlook segment is visible, disabled and has the note | `MapPage.test.tsx` "with projections disabled", `Segmented.test.tsx` | Pass |
+| Map | The Outlook picker lists only indicators with a published forecast | `MapPage.test.tsx` "lists only indicators with a published forecast in the picker", `projections.test.ts` `forecastIndicators`, browser check 5 | Pass |
+| Map | Entering Outlook with an indicator that has no forecast switches to the first one that does | `MapPage.test.tsx` "switches to the first indicator with a forecast", `projections.test.ts` `defaultOutlookIndicator`, browser check 5 | Pass |
+| Map | With forecasts on but no indicator published, the Outlook segment is disabled with the note | `MapPage.test.tsx` "disables the Outlook segment when no indicator has a published forecast", `projections.test.ts` `outlooksAvailable` | Pass |
+| Map | Clicking a country with no forecast selects it and opens its panel without scrolling to the indicator, as Scores view does | `MapPage.test.tsx` "selects a country with no forecast without scrolling the panel", "does not scroll the panel for a country clicked before forecasts load", browser check 4 | Pass |
+| Map | Outlook view always covers the latest data year to the outlook year | Legend line checked in `MapPage.test.tsx` "legend counts add up"; browser check 5 (no year control exists on the map) | Pass |
 | Panel | A held-back indicator's chart shows history only and the not-forecast line with an About link | `MapDetailPanel.test.tsx` "shows history only and the not-forecast line" | Pass |
 | Panel | The pillar trend chart draws no band | `MapDetailPanel.test.tsx` "draws no band on the pillar trend chart" | Pass |
 | Explore | Sorting Outlook ascending lists the largest declines first, no-forecast rows last | `ExplorePage.test.tsx` "sorts the Outlook column ascending", `projections.test.ts` `compareExpectedChange` | Pass |
-| Compare | With 5 countries at 400 px the table scrolls inside its container | `ComparePage.test.tsx` "scrolls inside its own container" (structure only) | Needs a browser check |
+| Explore | The outlook picker lists only indicators with a published forecast and never opens on a held-back session pick | `ExplorePage.test.tsx` "lists only indicators with a published forecast", browser check 5 | Pass |
+| Compare | The outlook table has a row only for each indicator with a published forecast, and no heading for a pillar with none | `ComparePage.test.tsx` "has one row per indicator with a published forecast", "leaves out a held-back indicator", "leaves out a pillar heading", browser checks 5 and 6 | Pass |
+| Compare | A line under the table gives the number of indicators not forecast and links to the About section | `ComparePage.test.tsx` "says how many indicators are not forecast", "has no note when every indicator is forecast", browser check 6 | Pass |
+| Compare | With 5 countries at 400 px the table scrolls inside its container | `ComparePage.test.tsx` "scrolls inside its own container", "caps the sticky indicator column", browser checks 1 and 6 | Pass |
 | About | `npm run check:about` passes with the new section | `npm run check:about` | Pass |
 | About | Changing `likely_threshold` changes the shown threshold with no content edit | `forecasting-section.test.tsx` "shows the likely threshold from meta, and follows a change" | Pass |
 
@@ -99,9 +107,18 @@ Held back at 50: contra and mspi_inc on error vs no change; abr (72.2%), pov (72
 Run the dev server on port 5175 with the dry-run `meta.json` and `projections.json`:
 
 1. Compare outlook table at 400 px with 5 countries: the table scrolls in its container and the page does not.
+   **Containment passes, readability fails.** The table is 1,818 px wide in a 326 px container and the page stays at 400 px. The sticky indicator column is 801 px wide because full indicator names do not wrap, so it covers the whole container and no outlook cell is visible at any scroll position. Fix: cap the indicator column width and let names wrap, or use short labels.
+   **Fixed, passes.** The indicator column is now `clamp(7rem, 30vw, 18rem)` wide and only its names wrap; outlook cells stay on one line. At 400 px with 5 countries the column is 120 px, the table is 1,137 px in a 328 px container, and the page stays at 400 px. The widest chip ("Uncertain 54% steady", 205 px with padding) fits in the 208 px beside the column, and every cell in all 5 columns is fully visible when its column is scrolled into view. The longest name wraps to 195 px tall. Guarded in `ComparePage.test.tsx`.
 2. Uncertain hatch versus Steady in greyscale, including at 8x zoom.
+   **Passes.** With a greyscale filter at 1280 px, the 9 hatched countries (drinking water indicator) read as striped against the solid Steady fill. Separate finding: Steady (`#8A96A3`) and Worsening (`#D96F2A`) have a 1.11:1 luminance contrast, so the two look the same in greyscale.
+   **Fixed, passes.** Hues kept, lightness separated: Worsening `#8A400F` (luminance 0.091), Improving `#0079C1` (0.175), Steady `#8F9BA8` (0.321), hatch stripe 0.443, no forecast 0.86. Pair contrast: Improving and Worsening 1.60:1, Improving and Steady 1.65:1, Steady and Worsening 2.63:1, Steady and hatch stripe 1.33:1 plus the stripe pattern. Chip text is unchanged (`--n-900` on unchanged tints, at least 14:1). With a greyscale filter at desktop width on the drinking water indicator, the 4 Worsening countries read near black against Steady neighbours and the 6 Improving countries read dark grey. Trade-off: Worsening now reads as a rust orange rather than bright orange.
 3. Map toolbar height, legend size in its loading, error and filled states, tooltip placement, and the map at 480 px wide.
 4. Country panel scrolls to the picked indicator.
+   **Passes.** Dry-run payload on port 5176, Outlook view, under-five mortality. Clicking Puerto Rico (no forecast) selects it and opens its panel at the top with no scroll. Clicking Tanzania (forecast) opens its panel and scrolls once to the indicator.
+5. Outlook view offers only what it can show.
+   **Passes.** Dry-run payload on port 5176. The map's indicator list and the Explore outlook picker both list the 6 published indicators and no held-back one. With the session pick set to a held-back indicator (uhc), both open on under-five mortality, the first published indicator. The map has no year control in either view, so Outlook has no selected year to reconcile; its legend states the fixed range, 2024 to 2027. The Compare outlook table for Kenya has the same 6 rows under 4 pillar headings; Gender equality, with no published indicator, has no heading, and no cell reads "Not forecast".
+6. Compare outlook table after held-back rows were removed, 5 countries (Brazil, Canada, India, Kenya, Uganda).
+   **Passes.** At 1024 px: 6 rows under 4 pillar headings, no "Not forecast" cell, and the line "26 indicators are not forecast in this release." with the link "How we test forecasts" to the About forecasting section, 8 px below the table. At 400 px: the table is 1,136 px wide in a 326 px container, the page stays 400 px wide, and the line wraps to 2 lines inside the page.
 
 ## Not done
 

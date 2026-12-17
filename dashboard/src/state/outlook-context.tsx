@@ -5,6 +5,7 @@
 import { PropsWithChildren, createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
 
 import { loadProjections } from "../data/contract/loaders";
+import { outlooksAvailable } from "../data/contract/projections";
 import type { MetaPayload, ProjectionsPayload } from "../data/contract/types";
 
 export type OutlookLoadState = "idle" | "loading" | "ready" | "error" | "disabled";
@@ -22,7 +23,9 @@ const OutlookContext = createContext<OutlookContextValue | null>(null);
 type Props = PropsWithChildren<{ meta: MetaPayload; baseUrl: string }>;
 
 export function OutlookProvider({ meta, baseUrl, children }: Props) {
-  const enabled = Boolean(meta.projections?.enabled);
+  // Off when the release has forecasts off or no indicator passed the publish
+  // test: every outlook surface then shows its disabled state.
+  const enabled = outlooksAvailable(meta);
   const [state, setState] = useState<OutlookLoadState>(enabled ? "idle" : "disabled");
   const [data, setData] = useState<ProjectionsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);

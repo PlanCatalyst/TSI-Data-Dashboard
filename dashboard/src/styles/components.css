@@ -595,13 +595,15 @@
 
 /* Compare outlook table: scrolls inside this container, never the page. */
 .outlook-cmp { min-width: 0; max-width: 100%; }
+.outlook-cmp-note { margin: var(--sp-2) 0 0; }
 .outlook-cmp-title { font-size: 11px; font-weight: 700; color: var(--n-600); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 10px; }
 .outlook-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; background: var(--n-0); border: var(--rule); }
 .outlook-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; }
 .outlook-table th, .outlook-table td { padding: 7px var(--sp-3); border-bottom: 1px solid var(--n-100); text-align: left; vertical-align: middle; white-space: nowrap; }
 .outlook-table thead th { font-size: 10px; font-weight: 700; color: var(--n-600); text-transform: uppercase; letter-spacing: .4px; border-bottom: var(--rule); }
 .outlook-table tbody th { font-weight: 500; color: var(--n-800); }
-.outlook-table th:first-child { position: sticky; left: 0; background: var(--n-0); box-shadow: 1px 0 0 var(--n-200); z-index: 1; }
+/* Names wrap in a capped column. At 400 px it leaves room for the widest outlook chip (about 205 px). */
+.outlook-table th:first-child { position: sticky; left: 0; background: var(--n-0); box-shadow: 1px 0 0 var(--n-200); z-index: 1; width: clamp(7rem, 30vw, 18rem); white-space: normal; overflow-wrap: anywhere; }
 .outlook-group td { background: var(--n-50); color: var(--n-600); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
 .outlook-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: var(--sp-1); }
 /* outlook: explore-compare end */

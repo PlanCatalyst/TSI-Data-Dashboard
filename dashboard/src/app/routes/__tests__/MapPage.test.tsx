@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DISABLED_COPY, HELD_BACK_COPY } from "../../../data/contract/projections";
-import { ISO3S, makeDisabledMeta } from "../../../test/fixtures/outlooks";
+import { DISABLED_COPY } from "../../../data/contract/projections";
+import { setOutlookIndicator } from "../../../state/outlook-session";
+import { ISO3S, makeDisabledMeta, makeMeta } from "../../../test/fixtures/outlooks";
 import { MapPage } from "../MapPage";
 import { renderWithOutlooks, resetHarness, stubFetch } from "./MapHarness";
 
@@ -155,24 +156,70 @@ describe("Map outlook view", () => {
     expect(scrolled).toBe(chart);
   });
 
-  it("keeps a held-back indicator in the picker marked Not forecast, and picking it greys every country", async () => {
+  it("lists only indicators with a published forecast in the picker", async () => {
     stubFetch("ok");
     renderWithOutlooks(<MapPage />);
     await mapDrawn();
     openOutlook();
 
-    const option = screen.getByRole("option", { name: /Maternal mortality ratio.*Not forecast/ });
-    expect(option).toBeInTheDocument();
-    expect(option.closest("optgroup")).toHaveAttribute("label", "Healthcare");
+    const options = within(screen.getByLabelText("Indicator")).getAllByRole("option");
+    expect(options.map((o) => o.getAttribute("value"))).toEqual(["uhc", "u5mr"]);
+    expect(screen.queryByRole("option", { name: /Maternal mortality ratio/ })).toBeNull();
+    expect(options[0].closest("optgroup")).toHaveAttribute("label", "Healthcare");
+  });
 
-    pick("mmr");
-    const line = await within(legend()).findByText(new RegExp(HELD_BACK_COPY));
-    expect(line).toBeInTheDocument();
-    const link = within(legend()).getByRole("link");
-    expect(link).toHaveAttribute("href", "/about/forecasting");
-    await waitFor(() => {
-      for (const p of countryPaths()) expect(p.style.fill).toBe("var(--o-null)");
-    });
+  it("switches to the first indicator with a forecast when the current one has none", async () => {
+    stubFetch("ok");
+    // uhc, first in display order, is held back here, as in the dry-run release.
+    const base = makeMeta();
+    const meta = makeMeta({ indicators: { ...base.projections.indicators, uhc: base.projections.indicators!.mmr } });
+    setOutlookIndicator("mmr");
+    renderWithOutlooks(<MapPage />, meta);
+    await mapDrawn();
+    openOutlook();
+
+    expect((screen.getByLabelText("Indicator") as HTMLSelectElement).value).toBe("u5mr");
+    await screen.findByText("Expected change in score, 2024 to 2027");
+    await waitFor(() => expect(pathFor("KEN").style.fill).toBe("var(--o-better)"));
+  });
+
+  it("disables the Outlook segment when no indicator has a published forecast", async () => {
+    const { projectionCalls } = stubFetch("ok");
+    const allHeld = makeMeta({ indicators: { mmr: makeMeta().projections.indicators!.mmr } });
+    renderWithOutlooks(<MapPage />, allHeld);
+    await mapDrawn();
+
+    expect(screen.getByRole("radio", { name: "Outlook" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText(DISABLED_COPY, { exact: false })).toBeInTheDocument();
+    expect(projectionCalls()).toBe(0);
+  });
+
+  it("selects a country with no forecast without scrolling the panel", async () => {
+    stubFetch("ok");
+    renderWithOutlooks(<MapPage />);
+    await mapDrawn();
+    openOutlook();
+    pick("u5mr");
+    await screen.findByText("Expected change in score, 2024 to 2027");
+
+    // SSD has no usable u5mr series.
+    fireEvent.click(pathFor("SSD"));
+    await screen.findByRole("complementary", { name: "SSD detail" });
+    expect(pathFor("SSD")).toHaveClass("selected");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("does not scroll the panel for a country clicked before forecasts load", async () => {
+    stubFetch("pending");
+    renderWithOutlooks(<MapPage />);
+    await mapDrawn();
+    openOutlook();
+
+    fireEvent.click(pathFor("KEN"));
+    await screen.findByRole("complementary", { name: "KEN detail" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it("shows a retry when forecasts fail to load, and scores still render", async () => {

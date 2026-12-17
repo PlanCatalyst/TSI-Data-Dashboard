@@ -375,7 +375,7 @@ export function ComparePage() {
             </div>
           </div>
 
-          {/* Indicator outlooks: one row per indicator, one column per country */}
+          {/* Indicator outlooks: one row per published indicator, one column per country */}
           <div style={{ marginTop: 20 }}>
             <OutlookCompareTable meta={meta} countries={selectedCountries} />
           </div>
