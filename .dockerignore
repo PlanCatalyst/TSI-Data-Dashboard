@@ -27,11 +27,8 @@ scripts/
 *.html
 *.ipynb
 
-# Only the production projection package belongs in the image. Keep research
-# notebooks, sample output, and legacy documentation out of the build context.
-projections/*
-!projections/__init__.py
-!projections/process_data.py
+# Forecasting research notebooks and sample output stay out of the build context.
+projections/
 
 # Python / tooling cruft.
 .venv/

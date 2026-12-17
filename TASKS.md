@@ -160,11 +160,12 @@ PlanCatalyst's subscription. Pipeline service principal issued at container scop
 - Verification: 43 backend tests pass; production TypeScript/Vite build passes.
 - The UI now labels the last observed year and visually separates solid
   observed data from dashed forecasts and shaded 95% intervals.
-- Enabling live projections remains an ops step: set
-  `runtime.run_forecasts: true`, run ProcessData, publish, and deploy the
-  forecast-enabled frontend. Publish flips `meta.projections.enabled` when the
-  forecasts CSV is present.
-- Forecast coverage is currently limited to eligible World Bank series.
+- Indicator outlooks replace this path (`docs/spec-forecasting.md`). Release
+  steps: run the pipeline job with `runtime.run_forecasts: true` (the
+  default), check the forecast scorecard at the end of the job log, then
+  deploy the frontend.
+- Outlooks cover every indicator that passes the held-out calibration test;
+  the rest are held back and listed in `meta.projections.indicators`.
 
 UX copy for unavailable forecasts remains fixed:
 

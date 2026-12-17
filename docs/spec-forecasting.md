@@ -2,8 +2,8 @@
 
 Status: draft
 Updated: 2026-11-27
-Related: `docs/data-contract.md` §2 and §8, `src/forecasting/`, `src/projections/`,
-`projections/process_data.py`, `dashboard/src/data/contract/projections.ts`
+Related: `docs/data-contract.md` §2 and §8, `src/forecasting/`, `src/forecasting/stage.py`,
+`src/projections/`, `dashboard/src/data/contract/projections.ts`
 
 ## Problem
 
@@ -60,7 +60,7 @@ outlook per indicator; the About page explains the model, the band, the labels a
 | The model is momentum only and flattens out; gain over "no change" is about 6% overall | technical | Publish test per indicator; the About page states it; the track record shows real performance |
 | Most outlooks on noisy indicators read "Uncertain" (2,103 of 3,801 simulated series) | business | Shown as a real result with its share in the legend; the About page explains why |
 | Source revisions change history after a forecast is published | technical | Archive every run's forecasts; the scorecard compares against the values as later published |
-| Maternal mortality fails calibration (48% hit rate on the 95% band) | technical | Held back by the publish test until it passes |
+| Maternal mortality fails calibration (48% hit rate on the 95% band) | technical | The publish test holds back any indicator that fails. With a band factor per indicator, maternal mortality passes (80.0% held-out hit rate in the 2026-12-16 dry run) |
 | Larger payload slows the first load | technical | Outlook file is fetched only when an outlook surface is opened; served gzip-compressed |
 
 ## Requirements (build)
