@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import * as d3 from "d3";
 import * as topojson from "topojson-client";
 import type { Topology, GeometryCollection } from "topojson-specification";
@@ -129,9 +129,10 @@ function zoomScaleForBounds(
 
 type CountryFeature = Feature<Geometry, { name?: string }> & { id?: string | number };
 
+// Tooltip position inside the map container. It sits on the side of the
+// cursor with more room, so the container never clips it.
 type Tooltip = {
-  x: number;
-  y: number;
+  style: CSSProperties;
   country: CountryPayload;
 };
 
@@ -322,9 +323,13 @@ export function WorldChoropleth({
         const wrap = wrapRef.current;
         if (!wrap) return;
         const rect = wrap.getBoundingClientRect();
+        const x = ev.clientX - rect.left;
+        const y = ev.clientY - rect.top;
         setTooltip({
-          x: ev.clientX - rect.left + 14,
-          y: ev.clientY - rect.top - 8,
+          style: {
+            ...(x > rect.width / 2 ? { right: rect.width - x + 14 } : { left: x + 14 }),
+            ...(y > rect.height / 2 ? { bottom: rect.height - y - 8 } : { top: y - 8 }),
+          },
           country: c,
         });
       })
@@ -417,7 +422,7 @@ export function WorldChoropleth({
       )}
 
       {tooltip && (
-        <div className="tip map-tip" style={{ left: tooltip.x, top: tooltip.y }}>
+        <div className="tip map-tip" style={tooltip.style}>
           <b>{tooltip.country.name}</b>
           {renderTooltip ? (
             renderTooltip(tooltip.country)

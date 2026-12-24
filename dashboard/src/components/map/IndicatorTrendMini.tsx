@@ -146,7 +146,7 @@ export function IndicatorTrendMini({ indicator, series, years, color, outlook, s
       <div className="ind-src">{indicator.source}</div>
 
       <div style={{ display: "flex", gap: 12, marginTop: 8, alignItems: "flex-start" }}>
-        <div style={{ flexShrink: 0, width: 88 }}>
+        <div style={{ flexShrink: 0, width: 108 }}>
           <div style={{ fontSize: 22, fontWeight: 700, color, lineHeight: 1 }}>{latest != null ? latest : "–"}</div>
           <div style={{ fontSize: 9.5, color: "var(--n-600)", marginTop: 3, lineHeight: 1.3 }}>
             {latest != null && latestIdx >= 0

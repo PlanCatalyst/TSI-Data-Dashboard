@@ -405,7 +405,7 @@
 /* Select field (design system: "Select field"): a label above a native
    select or range input. Used for long lists such as the outlook indicator
    picker, where a segmented control would not fit. */
-.field { display: grid; gap: var(--sp-1); min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); min-width: 0; }
 .field--grow { flex: 1 1 220px; }
 .field select {
   min-height: 36px; padding: 0 var(--sp-2); border: var(--rule-strong); border-radius: var(--radius);
@@ -569,12 +569,17 @@
 .map-legend--outlook .state .h2 { font: var(--t-small); font-weight: 600; }
 .map-outlook-table { padding: var(--sp-4); background: var(--n-0); border-top: var(--rule); }
 /* Country panel: the outlook chip slot beside the latest value is reserved
-   while outlooks load, and the band note sits under each indicator chart. */
+   while outlooks load, and the band note sits under each indicator chart.
+   The slot is 108px, the width of the widest label row ("Worsening"), so the
+   chance wraps under the label instead of running into the chart column. */
 .ind-outlook-chip { margin-top: var(--sp-1); min-height: 22px; }
-.ind-outlook-chip .chip { white-space: normal; }
+.ind-outlook-chip .chip { white-space: normal; flex-wrap: wrap; height: auto; min-height: 22px; row-gap: 0; padding-block: 3px; }
 .ind-outlook-note { margin: var(--sp-1) 0 0; font: var(--t-small); color: var(--n-600); line-height: 1.35; }
+/* On a narrow map the indicator dropdown directly above names the indicator,
+   so the legend drops its title and keeps the Scores legend's height. */
 @media (max-width: 480px) {
-  .map-legend--outlook { width: auto; min-height: 0; }
+  .map-legend--outlook { width: auto; max-width: 11rem; min-height: 0; }
+  .map-legend--outlook > .eyebrow { display: none; }
 }
 /* outlook: map end */
 

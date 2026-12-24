@@ -352,7 +352,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 /* Select field (design system: "Select field"): a label above a native
    select or range input. Used for long lists such as the outlook indicator
    picker, where a segmented control would not fit. */
-.field { display: grid; gap: var(--sp-1); min-width: 0; }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); min-width: 0; }
 .field--grow { flex: 1 1 220px; }
 .field select {
   min-height: 36px; padding: 0 var(--sp-2); border: var(--rule-strong); border-radius: var(--radius);

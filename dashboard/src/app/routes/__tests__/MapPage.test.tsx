@@ -156,6 +156,36 @@ describe("Map outlook view", () => {
     expect(scrolled).toBe(chart);
   });
 
+  it("scrolls only the panel, not the page, when the panel has its own scroll", async () => {
+    // jsdom has no layout: give the side panel a scroll area taller than its box.
+    const panelBox = (el: Element, tall: number, short: number) =>
+      el instanceof HTMLElement && el.classList.contains("detail-panel") ? tall : short;
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return panelBox(this, 3000, 0);
+    });
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return panelBox(this, 700, 0);
+    });
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;
+    try {
+      stubFetch("ok");
+      renderWithOutlooks(<MapPage />);
+      await mapDrawn();
+      openOutlook();
+      pick("u5mr");
+      await screen.findByText("Expected change in score, 2024 to 2027");
+
+      fireEvent.click(pathFor("UGA"));
+      const panel = await screen.findByRole("complementary", { name: "UGA detail" });
+      await waitFor(() => expect(scrollTo).toHaveBeenCalled());
+      expect(scrollTo.mock.contexts[scrollTo.mock.contexts.length - 1]).toBe(panel);
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("lists only indicators with a published forecast in the picker", async () => {
     stubFetch("ok");
     renderWithOutlooks(<MapPage />);

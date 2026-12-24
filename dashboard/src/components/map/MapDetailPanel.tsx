@@ -148,13 +148,29 @@ export function MapDetailPanel({
   }, [showAllSeries, openPillar, pillarSeries, overallSeries]);
 
   // Opened from the map's outlook view: open the indicator's pillar and
-  // sub-domain, then bring its chart into view.
+  // sub-domain, then bring its chart into view. Beside the map the panel has
+  // its own scroll, so only the panel moves and the map toolbar stays on
+  // screen. Stacked under the map (narrow screens) the page scrolls instead.
   const focus = focusIndicator ? meta.indicators.find((i) => i.key === focusIndicator) ?? null : null;
   const focusKey = focus && iso3 ? `${iso3}:${focus.key}` : "";
   useEffect(() => {
     if (!focusKey) return;
-    const el = revealRef.current?.querySelector(`[data-indicator="${focus?.key}"]`);
-    el?.scrollIntoView?.({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    const panel = revealRef.current;
+    const el = panel?.querySelector(`[data-indicator="${focus?.key}"]`);
+    if (!panel || !el) return;
+    const behavior = prefersReducedMotion() ? "auto" : "smooth";
+    if (panel.scrollHeight > panel.clientHeight) {
+      // Layout offsets, not client rects: the reveal animation moves rows by
+      // --travel while it plays, and the target is where the row settles.
+      const pageTop = (n: HTMLElement | null) => {
+        let y = 0;
+        for (; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+        return y;
+      };
+      panel.scrollTo?.({ top: pageTop(el as HTMLElement) - pageTop(panel), behavior });
+    } else {
+      el.scrollIntoView?.({ block: "start", behavior });
+    }
     // focusKey changes exactly when the country or the focus indicator does.
   }, [focusKey]);
 
