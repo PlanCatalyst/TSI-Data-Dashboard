@@ -16,7 +16,6 @@ import {
   defaultOutlookIndicator,
   getOutlook,
   forecastIndicators,
-  indicatorOutlookStatus,
   outlookClass,
   outlookLegendCounts,
   outlooksAvailable,
@@ -57,9 +56,8 @@ export function MapPage() {
   const inOutlook = view === "outlook" && enabled;
   const indicatorKey = meta ? defaultOutlookIndicator(meta, sessionPick) : null;
   const indicator = meta?.indicators.find((i) => i.key === indicatorKey) ?? null;
-  const heldBack = meta && indicatorKey ? indicatorOutlookStatus(meta, indicatorKey) === "held_back" : false;
   const ready = outlooks.state === "ready";
-  const data = ready && !heldBack ? outlooks.data : null;
+  const data = ready ? outlooks.data : null;
 
   const closePanel = () => {
     setSelectedIso3(null);
@@ -82,8 +80,7 @@ export function MapPage() {
     [data, indicatorKey],
   );
 
-  // Outlook fill. Before the file is ready (or for a held-back indicator)
-  // every country takes the null fill.
+  // Outlook fill. Before the file is ready every country takes the null fill.
   const getFill = useMemo(
     () =>
       inOutlook
@@ -98,13 +95,12 @@ export function MapPage() {
         ? (c: CountryPayload) => (
             <OutlookTooltipRows
               record={recordFor(c.iso3)}
-              heldBack={heldBack}
               loaded={ready}
               bandLevel={meta?.projections.bandLevel ?? null}
             />
           )
         : undefined,
-    [inOutlook, recordFor, heldBack, ready, meta],
+    [inOutlook, recordFor, ready, meta],
   );
 
   const counts = useMemo(
@@ -194,7 +190,6 @@ export function MapPage() {
             <OutlookLegend
               meta={meta}
               indicator={indicator}
-              heldBack={heldBack}
               state={outlooks.state}
               counts={counts}
               onRetry={outlooks.request}
@@ -237,14 +232,13 @@ export function MapPage() {
         />
       </div>
 
-      {inOutlook && (ready || heldBack) && indicator && (
+      {inOutlook && ready && indicator && (
         <div className="map-outlook-table">
           <OutlookMapTable
             meta={meta}
             indicatorLabel={indicator.label}
             countries={drawnCountries}
             recordFor={recordFor}
-            heldBack={heldBack}
           />
         </div>
       )}

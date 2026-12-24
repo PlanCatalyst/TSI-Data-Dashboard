@@ -4,11 +4,11 @@
 // container so the page never does.
 import { OutlookChip } from "../scores/OutlookChip";
 import { COUNTRY_PALETTE } from "../scores/series-color";
-import { ABOUT_FORECASTING_ANCHOR, DISABLED_COPY, forecastIndicators } from "../../data/contract/projections";
+import { ABOUT_FORECASTING_ANCHOR, DISABLED_COPY, forecastIndicators, getOutlook } from "../../data/contract/projections";
 import { WhyLink } from "../scores/WhyLink";
 import type { CountryPayload, MetaPayload } from "../../data/contract/types";
 import { OutlookStateNote } from "./OutlookCells";
-import { outlookRecordFor, useOutlookSurface } from "./useOutlookSurface";
+import { useOutlookSurface } from "./useOutlookSurface";
 
 export function OutlookCompareTable({ meta, countries }: { meta: MetaPayload; countries: CountryPayload[] }) {
   const { status, data, retry } = useOutlookSurface();
@@ -56,7 +56,7 @@ export function OutlookCompareTable({ meta, countries }: { meta: MetaPayload; co
                     <th scope="row">{ind.label}</th>
                     {countries.map((c) => (
                       <td key={c.iso3}>
-                        <OutlookChip record={outlookRecordFor(data, meta, c.iso3, ind.key)} />
+                        <OutlookChip record={getOutlook(data, c.iso3, ind.key)} />
                       </td>
                     ))}
                   </tr>

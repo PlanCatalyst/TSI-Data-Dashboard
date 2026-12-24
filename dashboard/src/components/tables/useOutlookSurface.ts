@@ -4,8 +4,7 @@
 import { useEffect } from "react";
 
 import { useOutlooks } from "../../state/outlook-context";
-import type { MetaPayload, OutlookRecord, ProjectionsPayload } from "../../data/contract/types";
-import { getOutlook, indicatorOutlookStatus } from "../../data/contract/projections";
+import type { ProjectionsPayload } from "../../data/contract/types";
 
 export type OutlookSurfaceStatus = "disabled" | "loading" | "error" | "ready";
 
@@ -32,29 +31,4 @@ export function useOutlookSurface(): OutlookSurface {
   else status = "loading";
 
   return { status, data, retry: request };
-}
-
-/** A held-back indicator, for payloads that carry no record for it. */
-const HELD_BACK_RECORD: OutlookRecord = {
-  status: "held_back",
-  lastYear: null,
-  lastValue: null,
-  years: null,
-  value: null,
-  lo: null,
-  hi: null,
-  p: null,
-  outlook: null,
-};
-
-/** The record to draw: the payload's own, or "held back" when meta says the indicator is. */
-export function outlookRecordFor(
-  data: ProjectionsPayload | null,
-  meta: MetaPayload,
-  iso3: string,
-  indicatorKey: string,
-): OutlookRecord | null {
-  const record = getOutlook(data, iso3, indicatorKey);
-  if (record) return record;
-  return indicatorOutlookStatus(meta, indicatorKey) === "held_back" ? HELD_BACK_RECORD : null;
 }

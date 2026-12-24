@@ -18,15 +18,13 @@ import { WhyLink } from "../../components/scores/WhyLink";
 import { Segmented } from "../../components/controls/Segmented";
 import { OutlookCells, OutlookStateNote } from "../../components/tables/OutlookCells";
 import { OutlookIndicatorPicker } from "../../components/tables/OutlookIndicatorPicker";
-import { outlookRecordFor, useOutlookSurface } from "../../components/tables/useOutlookSurface";
+import { useOutlookSurface } from "../../components/tables/useOutlookSurface";
 import {
-  ABOUT_FORECASTING_ANCHOR,
   DISABLED_COPY,
-  HELD_BACK_COPY,
   compareExpectedChange,
   defaultOutlookIndicator,
   expectedChange,
-  indicatorOutlookStatus,
+  getOutlook,
 } from "../../data/contract/projections";
 import { useOutlookIndicator } from "../../state/outlook-session";
 
@@ -96,11 +94,10 @@ export function ExplorePage() {
   // the map in this session, then the first indicator with a published
   // forecast. The picker lists only those, so a pick here is always one.
   const outlookIndicator = defaultOutlookIndicator(meta, pickedIndicator ?? sessionIndicator);
-  const outlookStatus = outlookIndicator ? indicatorOutlookStatus(meta, outlookIndicator) : "disabled";
   const { lastObservedYear, outlookYear } = meta.projections;
   const outlookYears = lastObservedYear != null && outlookYear != null ? `${lastObservedYear} to ${outlookYear}` : null;
   const outlookRecord = (iso3: string) =>
-    outlookIndicator ? outlookRecordFor(surface.data, meta, iso3, outlookIndicator) : null;
+    outlookIndicator ? getOutlook(surface.data, iso3, outlookIndicator) : null;
 
   const regionLabel = Object.fromEntries(meta.regions.map(r => [r.code, r.label]));
 
@@ -348,11 +345,6 @@ export function ExplorePage() {
               onChange={setPickedIndicator}
               disabled={surface.status === "disabled"}
             />
-            {surface.status !== "disabled" && outlookStatus === "held_back" && (
-              <p className="small outlook-note-text">
-                {HELD_BACK_COPY}. <WhyLink to={ABOUT_FORECASTING_ANCHOR} />
-              </p>
-            )}
             <OutlookStateNote status={surface.status} onRetry={surface.retry} />
           </div>
           <div className="card">

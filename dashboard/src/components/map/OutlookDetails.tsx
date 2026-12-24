@@ -1,7 +1,6 @@
 // What one country's outlook says, as tooltip rows on the map and as a table
 // (the map's text alternative). Both read the same record and the same words.
 import {
-  HELD_BACK_COPY,
   OUTLOOK_TEXT,
   UX_UNAVAILABLE_COPY,
   formatChance,
@@ -18,23 +17,21 @@ function outlookEnd(record: OutlookRecord | null): { year: number; value: number
   return { year: record.years[i], value: record.value[i], lo: record.lo[i], hi: record.hi[i] };
 }
 
-function statusText(record: OutlookRecord | null, heldBack: boolean): string {
-  if (heldBack || record?.status === "held_back") return "Not forecast";
+function statusText(record: OutlookRecord | null): string {
+  if (record?.status === "held_back") return "Not forecast";
   const cls = outlookClass(record);
   return cls === "none" ? "Unavailable" : OUTLOOK_TEXT[cls];
 }
 
 type TooltipProps = {
   record: OutlookRecord | null;
-  heldBack: boolean;
   /** False while projections.json loads or after it failed. */
   loaded: boolean;
   bandLevel: number | null;
 };
 
 /** Tooltip rows under the country name (design system: Tooltip). */
-export function OutlookTooltipRows({ record, heldBack, loaded, bandLevel }: TooltipProps) {
-  if (heldBack) return <span>{HELD_BACK_COPY}.</span>;
+export function OutlookTooltipRows({ record, loaded, bandLevel }: TooltipProps) {
   if (!loaded) return <span>Forecasts are not loaded.</span>;
   const end = outlookEnd(record);
   if (!end || !record?.p) return <span>{UX_UNAVAILABLE_COPY}</span>;
@@ -43,7 +40,7 @@ export function OutlookTooltipRows({ record, heldBack, loaded, bandLevel }: Tool
     <>
       <div className="row">
         <span>Outlook</span>
-        <span className="v">{statusText(record, false)}</span>
+        <span className="v">{statusText(record)}</span>
       </div>
       <div className="row">
         <span>Chance higher</span>
@@ -80,11 +77,10 @@ type TableProps = {
   indicatorLabel: string;
   countries: CountryPayload[];
   recordFor: (iso3: string) => OutlookRecord | null;
-  heldBack: boolean;
 };
 
 /** The outlook map as a table, one press away (accessibility: text alternative). */
-export function OutlookMapTable({ meta, indicatorLabel, countries, recordFor, heldBack }: TableProps) {
+export function OutlookMapTable({ meta, indicatorLabel, countries, recordFor }: TableProps) {
   const outlookYear = meta.projections.outlookYear;
   const lastObserved = meta.projections.lastObservedYear;
   const pct = bandPercent(meta.projections.bandLevel);
@@ -101,7 +97,7 @@ export function OutlookMapTable({ meta, indicatorLabel, countries, recordFor, he
   const rows = [...countries]
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((c) => {
-      const record = heldBack ? null : recordFor(c.iso3);
+      const record = recordFor(c.iso3);
       const end = outlookEnd(record);
       const p = end ? record?.p ?? null : null;
       const latest =
@@ -112,7 +108,7 @@ export function OutlookMapTable({ meta, indicatorLabel, countries, recordFor, he
             : record.lastValue;
       return [
         c.name,
-        statusText(record, heldBack),
+        statusText(record),
         p ? formatChance(p.better) : null,
         p ? formatChance(p.steady) : null,
         p ? formatChance(p.worse) : null,
