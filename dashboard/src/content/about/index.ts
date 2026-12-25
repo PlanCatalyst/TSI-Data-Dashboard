@@ -8,14 +8,15 @@ import { section as s06 } from "./s06-choosing-the-number";
 import { section as s07 } from "./s07-pillars";
 import { section as s08 } from "./s08-odd-charts";
 import { section as s09 } from "./s09-missing-data";
-import { section as s10 } from "./s10-sources";
-import { section as s11 } from "./s11-checks";
-import { section as s12 } from "./s12-decisions";
-import { section as s13 } from "./s13-glossary";
-import { section as s14 } from "./s14-release";
+import { section as s10 } from "./s10-forecasting";
+import { section as s11 } from "./s11-sources";
+import { section as s12 } from "./s12-checks";
+import { section as s13 } from "./s13-decisions";
+import { section as s14 } from "./s14-glossary";
+import { section as s15 } from "./s15-release";
 
 /** Reading order. The rail, the page and the deep links all follow this list. */
-export const SECTIONS: SectionContent[] = [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12, s13, s14];
+export const SECTIONS: SectionContent[] = [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12, s13, s14, s15];
 
 export function sectionById(id: string): SectionContent | undefined {
   return SECTIONS.find((s) => s.id === id);

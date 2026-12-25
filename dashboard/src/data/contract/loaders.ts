@@ -48,18 +48,33 @@ function assertContractShape(meta: MetaPayload, countries: CountriesPayload, tim
   }
 }
 
-function assertProjectionsShape(projections: ProjectionsPayload) {
-  if (!Array.isArray(projections)) {
-    throw new Error("projections.json must be an array");
+function assertProjectionsShape(payload: unknown): asserts payload is ProjectionsPayload {
+  const p = payload as ProjectionsPayload | null;
+  if (!p || Array.isArray(p) || typeof p !== "object" || typeof p.series !== "object" || p.series === null) {
+    throw new Error("projections.json has the wrong shape (expected an object with series)");
   }
-  for (const row of projections) {
-    if (!row || typeof row.iso3 !== "string" || typeof row.indicator_code !== "string") {
-      throw new Error("projections row missing iso3 or indicator_code");
-    }
-    if (typeof row.year !== "number" || !Number.isFinite(row.year)) {
-      throw new Error(`projections row has invalid year: ${String(row.year)}`);
-    }
+  if (typeof p.outlookYear !== "number" || typeof p.pipelineRunId !== "string") {
+    throw new Error("projections.json is missing outlookYear or pipelineRunId");
   }
+}
+
+/**
+ * Fetches /v1/projections.json (docs/data-contract.md section 8). Called only
+ * when an outlook surface opens. Rejects when projections are disabled, when
+ * the shape is wrong, or when the file comes from another pipeline run.
+ */
+export async function loadProjections(baseUrl: string, meta: MetaPayload): Promise<ProjectionsPayload> {
+  if (!meta.projections?.enabled) {
+    throw new Error("Forecasts are not available in this release");
+  }
+  const payload = await fetchJson<unknown>(`${baseUrl}/projections.json`);
+  assertProjectionsShape(payload);
+  if (payload.pipelineRunId !== meta.pipelineRunId) {
+    throw new Error(
+      `projections.json is from pipeline run ${payload.pipelineRunId}, meta.json from ${meta.pipelineRunId}`,
+    );
+  }
+  return payload;
 }
 
 export async function loadDashboardContract(options: ContractLoaderOptions = {}): Promise<DashboardContract> {
@@ -89,13 +104,7 @@ export async function loadDashboardContract(options: ContractLoaderOptions = {})
 
   assertContractShape(meta, countries, timeseries);
 
-  // Historical-only path when projections are disabled — do not fetch or require projections.json.
-  let projections: ProjectionsPayload = [];
-  if (meta.projections?.enabled) {
-    projections = await fetchJson<ProjectionsPayload>(`${baseUrl}/projections.json`);
-    assertProjectionsShape(projections);
-    console.log(`[dashboard] Loaded ${projections.length} projection rows (§8)`);
-  }
-
-  return { meta, countries, timeseries, projections };
+  // projections.json is not fetched here: loadProjections runs when an
+  // outlook surface opens, so the first map load is unchanged.
+  return { meta, countries, timeseries, baseUrl };
 }

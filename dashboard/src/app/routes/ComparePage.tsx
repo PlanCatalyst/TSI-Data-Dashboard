@@ -20,6 +20,7 @@ import {
 } from "../../components/scores/ScoreWithContext";
 import { COUNTRY_PALETTE, seriesColor } from "../../components/scores/series-color";
 import { useReveal } from "../../hooks/useReveal";
+import { OutlookCompareTable } from "../../components/tables/OutlookCompareTable";
 import {
   deferredNoteForIndicators,
   NO_DATA_FOR_SELECTION,
@@ -372,6 +373,11 @@ export function ComparePage() {
                 </span>
               ))}
             </div>
+          </div>
+
+          {/* Indicator outlooks: one row per published indicator, one column per country */}
+          <div style={{ marginTop: 20 }}>
+            <OutlookCompareTable meta={meta} countries={selectedCountries} />
           </div>
         </div>
       )}

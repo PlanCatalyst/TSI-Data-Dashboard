@@ -2,7 +2,7 @@ import type { SectionContent } from "./types";
 
 export const section: SectionContent = {
   id: "release",
-  number: 14,
+  number: 15,
   title: "What changed in this update",
   keywords: ["release", "update", "snapshot", "version", "changelog", "run id", "generated", "date", "what changed"],
   answer: [

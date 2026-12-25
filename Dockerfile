@@ -25,10 +25,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Pipeline source + taxonomy source-of-truth. Paths resolve relative to the
 # repo root (REPO_ROOT = parents[2]), which is /app here:
 #   /app/src/...         (pipeline + src/config/settings.yaml)
-#   /app/projections/... (forecast processing entrypoint)
 #   /app/indicators/...  (indicators.yaml, country_codes.csv, SCORING_AUDIT.md)
 COPY src/ ./src/
-COPY projections/ ./projections/
 COPY indicators/ ./indicators/
 
 # Run as non-root. Pre-create the local artifact dir the pipeline writes to

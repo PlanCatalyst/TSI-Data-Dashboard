@@ -22,7 +22,7 @@ python -m src.pipeline.run_pipeline
 
 ### Design notes
 
-- **Only `src/`, the production files from `projections/`, and `indicators/`
+- **Only `src/` and `indicators/`
   are copied in.** Research notebooks and sample forecast output remain
   excluded. Paths in the code resolve
   relative to the repo root (`REPO_ROOT = Path(__file__).resolve().parents[2]`),

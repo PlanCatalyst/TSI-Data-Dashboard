@@ -22,10 +22,32 @@ BelowBenchmark = Literal["clamp", "soft_floor"]
 SOFT_FLOOR_BAND = 25.0
 
 
+def soft_floor_best(distance_below: pd.Series, below_mask: pd.Series) -> float:
+    """Largest distance below the benchmark in a batch (NaN when none)."""
+    return distance_below.where(below_mask).max()
+
+
+def score_against(scorer, reference: pd.DataFrame, new: pd.DataFrame) -> pd.Series:
+    """Score ``new`` rows with batch statistics frozen from ``reference``.
+
+    Two rules depend on the whole batch: the soft-floor ``best`` distance and
+    the relative-gain maximum. Scoring forecast values inside the historical
+    batch would move both, so a forecast could change a historical score and
+    depend on the other forecasts scored with it. Scorers with a batch
+    statistic implement ``score_against``; the rest score row by row, so
+    ``score`` is already independent of the batch.
+    """
+    method = getattr(scorer, "score_against", None)
+    if method is not None:
+        return method(reference, new)
+    return scorer.score(new)
+
+
 def soft_floor_scores(
     raw_need: pd.Series,
     distance_below: pd.Series,
     below_mask: pd.Series,
+    best: Optional[float] = None,
 ) -> pd.Series:
     """Combine the above-benchmark ratio score with a lower band for values
     better than the benchmark.
@@ -34,9 +56,13 @@ def soft_floor_scores(
     distance_below : how far each row is beyond the benchmark, in the
                      indicator's own units, positive = better than benchmark.
     below_mask     : True where the row is better than the benchmark.
+    best           : the batch's largest distance below the benchmark. None
+                     (the default) takes it from this batch; the forecast
+                     stage passes the value frozen from the historical batch.
     """
     above = SOFT_FLOOR_BAND + (100.0 - SOFT_FLOOR_BAND) * (raw_need.clip(0.0, 100.0) / 100.0)
-    best = distance_below.where(below_mask).max()
+    if best is None:
+        best = soft_floor_best(distance_below, below_mask)
     if pd.isna(best) or best <= 0:
         below = pd.Series(SOFT_FLOOR_BAND, index=raw_need.index)
     else:
@@ -75,7 +101,7 @@ class RatioThresholdScorer(IndicatorScorer):
         )
         self.below_benchmark = below_benchmark
 
-    def score(self, df: pd.DataFrame) -> pd.Series:
+    def score(self, df: pd.DataFrame, *, best: Optional[float] = None) -> pd.Series:
         values = df["value"].astype(float)
         with np.errstate(divide="ignore", invalid="ignore"):
             raw = 1.0 - (self.threshold / values)
@@ -83,7 +109,7 @@ class RatioThresholdScorer(IndicatorScorer):
 
         if self.below_benchmark == "soft_floor":
             below = values < self.threshold
-            return soft_floor_scores(scores, self.threshold - values, below)
+            return soft_floor_scores(scores, self.threshold - values, below, best)
 
         # If a global average is provided, harmonize: values better than the
         # global average (directionality implied by threshold) are set to 0.
@@ -92,6 +118,12 @@ class RatioThresholdScorer(IndicatorScorer):
             scores = scores.where(~mask, other=0.0)
 
         return scores
+
+    def score_against(self, reference: pd.DataFrame, new: pd.DataFrame) -> pd.Series:
+        if self.below_benchmark != "soft_floor":
+            return self.score(new)
+        ref = reference["value"].astype(float)
+        return self.score(new, best=soft_floor_best(self.threshold - ref, ref < self.threshold))
 
 
 class InverseRatioScorer(IndicatorScorer):
@@ -112,20 +144,26 @@ class InverseRatioScorer(IndicatorScorer):
         self.threshold_gap = float(global_avg_val)
         self.below_benchmark = below_benchmark
 
-    def score(self, df: pd.DataFrame) -> pd.Series:
+    def score(self, df: pd.DataFrame, *, best: Optional[float] = None) -> pd.Series:
         country_gap = 100.0 - df["value"].astype(float)
         with np.errstate(divide="ignore", invalid="ignore"):
             raw = 1.0 - (self.threshold_gap / country_gap)
         scores = self.clamp_0_100(raw * 100.0)
         if self.below_benchmark == "soft_floor":
             below = country_gap < self.threshold_gap
-            return soft_floor_scores(scores, self.threshold_gap - country_gap, below)
+            return soft_floor_scores(scores, self.threshold_gap - country_gap, below, best)
         # A missing value compares False against the benchmark; without the
         # isna() guard it became need 0, which the dashboard showed as 100
         # (data quality issue DQ-06, 93 country-years in the 2026-07 snapshot).
         better = country_gap < self.threshold_gap
         scores = scores.where(~better | country_gap.isna(), other=0.0)
         return scores
+
+    def score_against(self, reference: pd.DataFrame, new: pd.DataFrame) -> pd.Series:
+        if self.below_benchmark != "soft_floor":
+            return self.score(new)
+        gap = 100.0 - reference["value"].astype(float)
+        return self.score(new, best=soft_floor_best(self.threshold_gap - gap, gap < self.threshold_gap))
 
 
 class RelativeGainScorer(IndicatorScorer):
@@ -151,17 +189,24 @@ class RelativeGainScorer(IndicatorScorer):
     def __init__(self, benchmark: float):
         self.benchmark = float(benchmark)
 
-    def score(self, df: pd.DataFrame) -> pd.Series:
-        values = df["value"].astype(float)
+    def _gain(self, values: pd.Series) -> pd.Series:
         with np.errstate(divide="ignore", invalid="ignore"):
             gain = 1.0 - (self.benchmark / values)
-        gain = gain.where(~(values < self.benchmark), other=0.0).clip(lower=0.0)
-        best = gain.max()
+        return gain.where(~(values < self.benchmark), other=0.0).clip(lower=0.0)
+
+    def score(self, df: pd.DataFrame, *, best: Optional[float] = None) -> pd.Series:
+        values = df["value"].astype(float)
+        gain = self._gain(values)
+        if best is None:
+            best = gain.max()
         if pd.isna(best) or best <= 0:
             score = gain * 0.0
         else:
             score = 100.0 * gain / best
         return self.clamp_0_100(100.0 - score).where(values.notna())
+
+    def score_against(self, reference: pd.DataFrame, new: pd.DataFrame) -> pd.Series:
+        return self.score(new, best=self._gain(reference["value"].astype(float)).max())
 
 
 class RatioGoalInverseScorer(IndicatorScorer):
@@ -205,7 +250,7 @@ class GoalRatioScorer(IndicatorScorer):
         )
         self.below_benchmark = below_benchmark
 
-    def score(self, df: pd.DataFrame) -> pd.Series:
+    def score(self, df: pd.DataFrame, *, best: Optional[float] = None) -> pd.Series:
         values = df["value"].astype(float)
         with np.errstate(divide="ignore", invalid="ignore"):
             raw = 1.0 - (values / self.goal)
@@ -213,13 +258,19 @@ class GoalRatioScorer(IndicatorScorer):
 
         if self.below_benchmark == "soft_floor":
             below = values > self.goal
-            return soft_floor_scores(scores, values - self.goal, below)
+            return soft_floor_scores(scores, values - self.goal, below, best)
 
         if self.global_average is not None:
             mask = values > self.global_average
             scores = scores.where(~mask, other=0.0)
 
         return scores
+
+    def score_against(self, reference: pd.DataFrame, new: pd.DataFrame) -> pd.Series:
+        if self.below_benchmark != "soft_floor":
+            return self.score(new)
+        ref = reference["value"].astype(float)
+        return self.score(new, best=soft_floor_best(ref - self.goal, ref > self.goal))
 
 
 class InverseIndexScorer(IndicatorScorer):

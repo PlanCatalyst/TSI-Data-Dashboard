@@ -6,6 +6,7 @@ import { useSectionReveal } from "../../../hooks/useSectionReveal";
 import { Disclosure } from "../../../components/controls/Disclosure";
 import { StatusChip } from "./StatusChip";
 import { Rich } from "./rich";
+import { factsPresent } from "./facts";
 import { useWiki } from "./WikiContext";
 import { VISUALS } from "./visuals";
 
@@ -25,7 +26,7 @@ export function goToContents(open: () => void) {
  * visual mounts when the reader scrolls near it; the detail mounts when opened.
  */
 export function AboutSection({ s }: { s: SectionContent }) {
-  const { facts, isExpanded, setExpanded, setRailOpen } = useWiki();
+  const { facts, forecastsOn, isExpanded, setExpanded, setRailOpen } = useWiki();
   const reveal = useSectionReveal<HTMLElement>();
   const holder = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(typeof IntersectionObserver === "undefined");
@@ -46,6 +47,10 @@ export function AboutSection({ s }: { s: SectionContent }) {
   }, [near]);
 
   const status = sectionStatus(s.provenance.decisionIds);
+  // A release without forecasts has no method settings to quote: use the
+  // section's own answer for that case, and leave out any sentence whose live
+  // fact is empty so nothing reads as a published number.
+  const answer = !forecastsOn && s.answerWhenOff ? s.answerWhenOff : s.answer;
   const visual = VISUALS[s.id];
 
   return (
@@ -73,7 +78,7 @@ export function AboutSection({ s }: { s: SectionContent }) {
       </header>
 
       <div className="wiki-answer" data-sec-reveal="1">
-        {s.answer.map((p, i) => (
+        {answer.filter((p) => factsPresent(p, facts)).map((p, i) => (
           <p key={i}>
             <Rich text={p} facts={facts} />
           </p>
@@ -102,7 +107,7 @@ export function AboutSection({ s }: { s: SectionContent }) {
             {s.detail.map((b) => (
               <div key={b.id} id={b.id} className="wiki-block" tabIndex={-1}>
                 <h4>{b.heading}</h4>
-                {b.body.map((p, i) => (
+                {b.body.filter((p) => factsPresent(p, facts)).map((p, i) => (
                   <p key={i}>
                     <Rich text={p} facts={facts} />
                   </p>

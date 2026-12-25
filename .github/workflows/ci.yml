@@ -71,6 +71,9 @@ jobs:
       - name: About page content guardrail
         run: npm run check:about
 
+      - name: Frontend tests
+        run: npm test
+
       - name: Audit frontend dependencies
         run: npm audit --audit-level=moderate
 

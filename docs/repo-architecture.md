@@ -31,7 +31,7 @@ TSI-Data-Dashboard/
     container-apps-job.sh         # manual-trigger Container Apps Job (coded, not provisioned)
   scripts/                        # ad-hoc utilities (acr_build.sh, archive_raw.py, ...)
   audit/                          # data audit scripts and findings
-  projections/                    # production forecasting inputs/code used by src/projections
+  projections/                    # forecasting research notebooks (reference only)
   dashboard/                      # React + Vite + D3 frontend (Azure Static Web Apps)
     src/app/routes/               # Explore, Compare, Map, About (+ TrendsPanel)
     public/                       # local contract fixtures and staticwebapp.config.json
@@ -44,8 +44,8 @@ TSI-Data-Dashboard/
     clean/
     calculating/                  # scorers, dimensions.py, mspi.py, pillar_aggregate.py
     validation/                   # blocking data-validation gate
-    forecasting/                  # optional, off by default
-    projections/                  # optional, off by default
+    forecasting/                  # outlook forecasts, calibration and archive (on by default)
+    projections/                  # forecast gates and projections.json validation
     upload/
       upload_validated.py
       publish_dashboard.py
@@ -89,5 +89,5 @@ TSI-Data-Dashboard/
    - coverage status update in team docs
 2. New artifact outputs are versioned by purpose:
    - internal: under `data/interim/...`
-   - frontend contract: only `/vN/meta.json`, `/vN/countries.json`, `/vN/timeseries.json`, plus `/vN/projections.json` on a forecast run (projections are off by default)
+   - frontend contract: only `/vN/meta.json`, `/vN/countries.json`, `/vN/timeseries.json`, plus `/vN/projections.json` when `meta.projections.enabled` is true (on by default)
 3. Legacy compatibility outputs stay optional and removable via config.

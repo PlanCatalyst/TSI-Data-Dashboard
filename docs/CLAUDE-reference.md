@@ -6,7 +6,7 @@ These sections were moved verbatim from `CLAUDE.md` to keep it under 5 KB. CLAUD
 
 Two top-level deliverables in one repo:
 
-- **`src/`** - Python data pipeline (the backend). Stages: `fetch/`, `archive/` (raw store), `clean/`, `calculating/`, `validation/`, `upload/`, optional `forecasting/` and `projections/`, orchestrated by `pipeline/`; shared helpers in `utils/`. Config lives in `src/config/settings.yaml`.
+- **`src/`** - Python data pipeline (the backend). Stages: `fetch/`, `archive/` (raw store), `clean/`, `calculating/`, `validation/`, `upload/`, `forecasting/` and `projections/`, orchestrated by `pipeline/`; shared helpers in `utils/`. Config lives in `src/config/settings.yaml`.
 - **`dashboard/`** , React + TypeScript + Vite frontend. Reads only the published contract JSON; never reads pipeline CSVs. Page routes live in `dashboard/src/app/routes/` (`AboutPage`, `ComparePage`, `ExplorePage`, `MapPage`, `TrendsPanel`); shared UI in `dashboard/src/components/` (`charts/`, `map/`, `panels/`, `states/`, `tables/`); contract loaders in `dashboard/src/data/`.
 - **`indicators/`** , taxonomy source of truth: `indicators.yaml` (pillar/subdomain/indicator hierarchy), `country_codes.csv` (canonical name + iso3 + numeric id), `SCORING_AUDIT.md` (scoring direction + known gaps).
 - **`docs/`** , `data-contract.md` (authoritative payload schema), `PRINCIPLES.md`, `repo-architecture.md`.
@@ -16,7 +16,7 @@ Two top-level deliverables in one repo:
 ## Pipeline Architecture
 
 ```
-fetch -> raw store -> clean -> score/aggregate -> validate (blocking) -> upload validated -> forecasts (off by default) -> publish contract JSON -> Azure Blob -> React frontend -> Wix iframe
+fetch -> raw store -> clean -> score/aggregate -> validate (blocking) -> upload validated -> forecast (on by default; a failure publishes with projections disabled) -> publish contract JSON -> Azure Blob -> React frontend -> Wix iframe
 ```
 
 Stages are orchestrated by `src/pipeline/orchestrator.py` (entered via `src/pipeline/run_pipeline.py`):
@@ -27,9 +27,10 @@ Stages are orchestrated by `src/pipeline/orchestrator.py` (entered via `src/pipe
 4. **Calculating** (`src/calculating/`) - `pipeline.run_pipeline` reads the UN SDG cleaned CSV plus any additional interim CSVs listed under `runtime.interim_data` (ND-GAIN, UNDP HDR, WGI, etc.), concatenates them, applies per-`series_code` scorers via `IndicatorScorerFactory`, then aggregates to subdomain and pillar via `pillar_aggregate.py`. Writes `Indicator_Scores_Full.csv`, `indicatorscores/*.csv`, `subdomainscores.csv`, `pillarscores.csv` under `data/interim/validated/`. Dimension and `mspi` composition live in `dimensions.py` and `mspi.py`.
 5. **Data validation** (`src/validation/`) - blocking gate: a failure stops the run before anything is uploaded or published.
 6. **Upload** (`src/upload/upload_validated.py`) - pushes the validated CSVs to the private Azure container (`azure.container_name`) when `runtime.upload_azure: true`.
-7. **Forecast/Publish** - optional forecast processing (`src/forecasting`, `src/projections`) runs only when
-   `runtime.run_forecasts: true` (off by default; `projections.json` is published only on such a run), then `src/upload/publish_dashboard.py`
-   validates and publishes contract payloads atomically with `meta.json` last.
+7. **Forecast/Publish** - the forecast stage (`src/forecasting/stage.py`) fits, calibrates, tests and scores every published
+   indicator when `runtime.run_forecasts: true` (the default), writes the private archive, then `src/upload/publish_dashboard.py`
+   validates and publishes contract payloads atomically, `projections.json` (gzip) before `meta.json`. A forecast failure
+   publishes the history with `meta.projections.enabled: false`.
 
 ### The publish boundary is the only place orientation flips
 
