@@ -7,12 +7,14 @@ output spec for a future contract extension.
 
 ## Current state
 
-**PR B (`feat/forecast-engine`):** production path is `src/forecasting/` +
-`projections/process_data.py`. Model = ARIMA(1,1,0) with 95% CI
-(`value` / `value_lo` / `value_hi`). Gate failures and unstable fits emit
-`forecast_unavailable` + UX reason — never last-value, never silent skip.
-Orchestrator toggle: `runtime.run_forecasts` (default `false`).
+The production forecast stage is `src/forecasting/` (ARIMA(1,1,0), calibrated
+80% band, per-indicator publish test) with gates and validation in
+`src/projections/`. It forecasts every published indicator and publishes
+`/v1/projections.json` (contract section 8). Method: `docs/spec-forecasting.md`.
+The old World Bank-only `process_data.py` path is retired. Orchestrator
+toggle: `runtime.run_forecasts`.
 
+Everything in this folder is research and reference material.
 
 The only thing here right now is **prior work** carried over from the old
 PlanCatalyst repo (`LlamzonAmazon/PC-Data-Dash`, `src/processing/`). It is
@@ -28,7 +30,6 @@ future projection code will live in this folder too.
 | `UNSDGforecasting.ipynb` | Same comparison applied to UN SDG indicator series. | Confirms the same baselines were tested across sources, not just World Bank. |
 | `NDGAINforecasting.ipynb` | Same comparison applied to ND-GAIN indicator series. | Shows ND-GAIN was already known to be harder to forecast (largely static / long-horizon projections — see `MODULE-README.md`). |
 | `worldbankforecastingfinal.py` | "Production-style" script extracted from the WB notebook: per-country ARIMA(1,1,0), forecasts 2027–2029, writes CSV. | The closest the old team got to a shippable forecast. Reference for the chosen parameters. |
-| `process_data.py` | `ProcessData` class: emits actuals + **last-value-carry-forward** forecasts with `record_type` / `model_name` columns. Uploads to `processed/worldbank/{actuals,forecasts}/` on Azure. | Shows the old contract shape and the no-skill baseline that any real model must beat. |
 | `projections_doc.md` | Old documentation: schema for the actuals/forecasts CSVs, Power BI integration notes. | Documents the **old contract**, which predates the current `docs/data-contract.md` v1. |
 | `forecasts.csv` | Sample forecast output (~17 KB). | Lets you eyeball what the old outputs actually looked like. |
 | `MODULE-README.md` | The old `src/processing/README.md`. Explains composite index construction (sector scores, vulnerability index, readiness) and the forecasting rationale. | Source of truth for the original methodology narrative. |
@@ -91,23 +92,15 @@ change → /v1→/v2). That decision belongs to whoever owns the publisher
 4. **How to expose uncertainty?** Old work emits point forecasts only. The
    original mock's "projection band" implies an interval, not a line.
 
-## Production quality gates (PR A)
-
-Runnable gate + validation code lives under **`src/projections/`** (not this
-research folder):
+## Production code
 
 | Module | Role |
 |--------|------|
-| `src/projections/quality_gates.py` | Per `iso3 × indicator` eligibility: `insufficient_observations`, `insufficient_span`, `stale_series`, `too_sparse`, `no_signal` |
-| `src/projections/validate.py` | `validate_payload` — rejects illegal interval forecast rows before publish |
+| `src/projections/quality_gates.py` | Per `iso3 x indicator` eligibility gates and the shared unavailable copy |
+| `src/projections/validate.py` | `validate_projections` and `validate_record`: contract section 8 checks before upload |
+| `src/forecasting/` | Model, backtest, calibration, publish test, scoring, archive and the stage entry point |
 
-Contract fields and UX copy are documented in `docs/data-contract.md` §8.
-Forecast **model** work is PR B. PR C wires §8 emit into
-`src/upload/publish_dashboard.py` (validate via `src.projections.validate_payload`,
-upload `projections.json`, then `meta.json` last). Do not reintroduce last-value
-carry-forward from `process_data.py` into the live path.
-
-Tests: `pytest tests/projections/`.
+Tests: `pytest tests/projections/ tests/forecasting/`.
 
 ## See also
 

@@ -1,20 +1,22 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 
 import { GATES } from "../../../../content/about/s09-missing-data";
 import { LABEL_OVERRIDES } from "../../../../content/about/methodology";
 import { seriesColor } from "../../../../components/scores/series-color";
+import { ABOUT_FORECASTING_ANCHOR, DISABLED_COPY, UX_UNAVAILABLE_COPY } from "../../../../data/contract/projections";
 import { useDashboardData } from "../../../../state/dashboard-context";
 import { ShowAsTable } from "../ShowAsTable";
 import { cssVars, getCoverage, shortLabel } from "./data";
 
-/** Five gates a series must pass to be forecast. Illustrative while projections are off. */
+/** Five gates a series must pass to be forecast. The method itself is in "How we forecast". */
 function GateFunnel({ enabled }: { enabled: boolean }) {
   return (
     <div className="wiki-funnel">
       <p className="small wiki-viz-lead">
         {enabled
-          ? "Projections are on in this update. We forecast a series only if it passes every check."
-          : "Projections are off in this update. When they are on, we forecast a series only if it passes every check."}
+          ? "We forecast a series only if it passes every check."
+          : `${DISABLED_COPY}. When forecasts are published, we forecast a series only if it passes every check.`}
       </p>
       <ol className="wiki-gates">
         {GATES.map((g, i) => (
@@ -30,7 +32,10 @@ function GateFunnel({ enabled }: { enabled: boolean }) {
             +
           </span>
           <span>
-            <b>Forecast shown</b> as a dashed line with an interval. A series that fails any check shows no forecast.
+            <b>Forecast shown</b> with its band and outlook label. A series that fails any check shows &ldquo;{UX_UNAVAILABLE_COPY}&rdquo;{" "}
+            <Link to={`/about/${ABOUT_FORECASTING_ANCHOR}`} className="wiki-xref">
+              How we forecast
+            </Link>
           </span>
         </li>
       </ol>

@@ -2,7 +2,7 @@ import type { SectionContent } from "./types";
 
 export const section: SectionContent = {
   id: "sources",
-  number: 10,
+  number: 11,
   title: "Where the data comes from and when it updates",
   keywords: ["sources", "un sdg", "world bank", "undp", "nd-gain", "wgi", "refresh", "update", "six months", "licence", "attribution", "coverage", "years"],
   answer: [

@@ -1,216 +1,190 @@
-"""Validate interval-forecast / projection rows before publish.
+"""Pre-publish validation of ``projections.json`` (docs/data-contract.md section 8).
 
-Rejects illegal rows so a bad forecast payload cannot reach Azure. This is the
-projection-side counterpart to ``src.upload.publish_dashboard.validate_payload``;
-PR C wires it into the publish path. PR A only defines the gate.
+``validate_projections`` runs every check in the contract's section 8
+"Validation" list. ``src.upload.publish_dashboard.validate_payload`` calls it
+when projections are published, so a failure aborts the whole upload and the
+previous ``/v1/`` snapshot stays live.
+
+``validate_record`` checks one record on its own. The forecast stage runs it
+on every record it builds, so a bad band fails the stage (and the run
+publishes with projections disabled) before it reaches the publisher.
 """
-
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping, Optional, Sequence
+import math
+from typing import Any, Mapping, Optional
 
-from src.projections.quality_gates import GATE_REASONS, UX_UNAVAILABLE_COPY
+from src.projections.quality_gates import UX_UNAVAILABLE_COPY
 
-# Accepted status / record_type values for projection rows.
-RECORD_TYPE_FORECAST = "forecast"
-RECORD_TYPE_UNAVAILABLE = "unavailable"
-FORECAST_RECORD_TYPES: frozenset[str] = frozenset(
-    {RECORD_TYPE_FORECAST, RECORD_TYPE_UNAVAILABLE}
+STATUS_FORECAST = "forecast"
+STATUS_UNAVAILABLE = "unavailable"
+STATUS_HELD_BACK = "held_back"
+RECORD_STATUSES = frozenset({STATUS_FORECAST, STATUS_UNAVAILABLE, STATUS_HELD_BACK})
+OUTLOOK_LABELS = frozenset({"improving", "steady", "worsening", "uncertain"})
+RECORD_KEYS = ("status", "lastYear", "lastValue", "years", "value", "lo", "hi", "p", "outlook")
+CHANCE_KEYS = ("better", "steady", "worse")
+NULL_UNLESS_FORECAST = ("years", "value", "lo", "hi", "p", "outlook")
+SUM_TOLERANCE = 0.001
+
+# meta.projections fields that must be non-null when enabled (contract section 7 item 6).
+META_OUTLOOK_FIELDS = (
+    "firstProjectedYear", "lastObservedYear", "outlookYear", "horizonYears", "maxHorizon",
+    "bandLevel", "materialChange", "likelyThreshold", "hitRateTolerance",
+    "maxErrorVsNoChange", "model", "calibratedRunId", "indicators",
 )
-
-# Canonical field names for an interval forecast row (see docs/data-contract.md).
-REQUIRED_FIELDS: frozenset[str] = frozenset(
-    {
-        "iso3",
-        "indicator_code",
-        "year",
-        "value_lo",
-        "value_hi",
-        "unavailable_reason",
-    }
-)
-# status and record_type are aliases; at least one must be present.
-STATUS_FIELDS: tuple[str, ...] = ("status", "record_type")
-# value is optional when unavailable or when only an interval is published.
-OPTIONAL_FIELDS: frozenset[str] = frozenset({"value", "status", "record_type"})
 
 
 class ProjectionValidationError(ValueError):
-    """Raised when one or more projection rows violate the contract."""
-
-
-def _row_label(index: int, row: Mapping[str, Any]) -> str:
-    iso3 = row.get("iso3", "?")
-    code = row.get("indicator_code", "?")
-    year = row.get("year", "?")
-    return f"projections[{index}] ({iso3}/{code}/{year})"
-
-
-def _get_status(row: Mapping[str, Any]) -> Optional[str]:
-    status = row.get("status", None)
-    record_type = row.get("record_type", None)
-    if status is None and record_type is None:
-        return None
-    if status is not None and record_type is not None and status != record_type:
-        return "__conflict__"
-    return status if status is not None else record_type
-
-
-def _is_missing(v: object) -> bool:
-    if v is None:
-        return True
-    # Guard against accidental NaN sneaking in from pandas.
-    try:
-        import math
-
-        if isinstance(v, float) and math.isnan(v):
-            return True
-    except Exception:
-        pass
-    return False
-
-
-def _as_number(v: object, *, field: str, label: str) -> float:
-    if _is_missing(v):
-        raise ProjectionValidationError(f"{label}: {field} must be a number, got null")
-    try:
-        return float(v)  # type: ignore[arg-type]
-    except (TypeError, ValueError) as exc:
-        raise ProjectionValidationError(
-            f"{label}: {field} must be numeric, got {v!r}"
-        ) from exc
-
-
-def validate_row(row: Mapping[str, Any], *, index: int = 0) -> None:
-    """Validate a single projection row. Raises ProjectionValidationError."""
-    if not isinstance(row, Mapping):
-        raise ProjectionValidationError(
-            f"projections[{index}]: row must be a mapping, got {type(row).__name__}"
-        )
-
-    label = _row_label(index, row)
-
-    missing = [f for f in ("iso3", "indicator_code", "year") if f not in row]
-    if missing:
-        raise ProjectionValidationError(
-            f"{label}: missing required field(s): {', '.join(missing)}"
-        )
-
-    iso3 = row["iso3"]
-    if not isinstance(iso3, str) or len(iso3) != 3 or not iso3.isalpha():
-        raise ProjectionValidationError(
-            f"{label}: iso3 must be a 3-letter code, got {iso3!r}"
-        )
-
-    indicator_code = row["indicator_code"]
-    if not isinstance(indicator_code, str) or not indicator_code.strip():
-        raise ProjectionValidationError(
-            f"{label}: indicator_code must be a non-empty string"
-        )
-
-    year = row["year"]
-    if isinstance(year, bool) or not isinstance(year, int):
-        # Reject bools (subclass of int) and non-ints; year must be calendar int.
-        raise ProjectionValidationError(
-            f"{label}: year must be an int calendar year, got {year!r}"
-        )
-
-    status = _get_status(row)
-    if status is None:
-        raise ProjectionValidationError(
-            f"{label}: must set status or record_type to one of "
-            f"{sorted(FORECAST_RECORD_TYPES)}"
-        )
-    if status == "__conflict__":
-        raise ProjectionValidationError(
-            f"{label}: status and record_type disagree "
-            f"({row.get('status')!r} vs {row.get('record_type')!r})"
-        )
-    if status not in FORECAST_RECORD_TYPES:
-        raise ProjectionValidationError(
-            f"{label}: status/record_type={status!r} not in "
-            f"{sorted(FORECAST_RECORD_TYPES)}"
-        )
-
-    value = row.get("value", None)
-    value_lo = row.get("value_lo", None)
-    value_hi = row.get("value_hi", None)
-    unavailable_reason = row.get("unavailable_reason", None)
-
-    if status == RECORD_TYPE_FORECAST:
-        if not _is_missing(unavailable_reason):
-            raise ProjectionValidationError(
-                f"{label}: forecast rows must not set unavailable_reason "
-                f"(got {unavailable_reason!r})"
-            )
-        # Interval bounds are required for a publishable forecast.
-        if "value_lo" not in row or "value_hi" not in row:
-            raise ProjectionValidationError(
-                f"{label}: forecast rows require value_lo and value_hi"
-            )
-        lo = _as_number(value_lo, field="value_lo", label=label)
-        hi = _as_number(value_hi, field="value_hi", label=label)
-        if lo > hi:
-            raise ProjectionValidationError(
-                f"{label}: value_lo ({lo}) > value_hi ({hi})"
-            )
-        if not _is_missing(value):
-            point = _as_number(value, field="value", label=label)
-            if point < lo or point > hi:
-                raise ProjectionValidationError(
-                    f"{label}: value ({point}) outside [{lo}, {hi}]"
-                )
-        return
-
-    # status == unavailable
-    if _is_missing(unavailable_reason):
-        raise ProjectionValidationError(
-            f"{label}: unavailable rows require unavailable_reason"
-        )
-    if not isinstance(unavailable_reason, str):
-        raise ProjectionValidationError(
-            f"{label}: unavailable_reason must be a string, got "
-            f"{unavailable_reason!r}"
-        )
-    if unavailable_reason not in GATE_REASONS:
-        raise ProjectionValidationError(
-            f"{label}: unavailable_reason={unavailable_reason!r} not in "
-            f"{sorted(GATE_REASONS)}"
-        )
-    # Unavailable rows must not publish numeric point/interval estimates.
-    for field, val in (("value", value), ("value_lo", value_lo), ("value_hi", value_hi)):
-        if field in row and not _is_missing(val):
-            raise ProjectionValidationError(
-                f"{label}: unavailable rows must leave {field} null "
-                f"(got {val!r})"
-            )
-
-
-def validate_payload(
-    rows: Sequence[Mapping[str, Any]] | Iterable[Mapping[str, Any]],
-) -> None:
-    """Validate a full projection payload (list of interval forecast rows).
-
-    Raises
-    ------
-    ProjectionValidationError
-        On the first illegal row. Callers (publish) must abort upload so the
-        previous live snapshot remains unchanged.
-    """
-    if rows is None:
-        raise ProjectionValidationError("projections payload must not be None")
-
-    # Materialise once so we can report length and index stably.
-    materialised = list(rows)
-    for i, row in enumerate(materialised):
-        validate_row(row, index=i)
+    """A projections payload or record breaks contract section 8."""
 
 
 def ux_copy_for_reason(reason: Optional[str]) -> str:
-    """Map any gate reason to the shared UX string (reason is for logs only)."""
-    if reason is None:
-        return UX_UNAVAILABLE_COPY
-    if reason not in GATE_REASONS:
-        # Still return the shared copy — never invent per-reason user text.
-        return UX_UNAVAILABLE_COPY
+    """Every unavailable record shows the same copy, whichever gate fired."""
     return UX_UNAVAILABLE_COPY
+
+
+def _fail(label: str, message: str) -> None:
+    raise ProjectionValidationError(f"{label}: {message}")
+
+
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _label_for(p: Mapping[str, float], likely_threshold: float) -> str:
+    if p["better"] >= likely_threshold:
+        return "improving"
+    if p["steady"] >= likely_threshold:
+        return "steady"
+    if p["worse"] >= likely_threshold:
+        return "worsening"
+    return "uncertain"
+
+
+def validate_record(
+    rec: Mapping[str, Any],
+    *,
+    outlook_year: int,
+    likely_threshold: float,
+    label: str = "record",
+) -> None:
+    """Contract section 8 Validation items 3 to 5 for one record."""
+    if not isinstance(rec, Mapping):
+        _fail(label, "record is not an object")
+    keys = set(rec)
+    if keys != set(RECORD_KEYS):
+        _fail(label, f"keys {sorted(keys)} differ from {list(RECORD_KEYS)}")
+    status = rec["status"]
+    if status not in RECORD_STATUSES:
+        _fail(label, f"status {status!r} is not one of {sorted(RECORD_STATUSES)}")
+
+    last_year, last_value = rec["lastYear"], rec["lastValue"]
+    if (last_year is None) != (last_value is None):
+        _fail(label, "lastYear and lastValue must both be null or both be set")
+    if last_value is not None and not (_number(last_value) and 0.0 <= last_value <= 100.0):
+        _fail(label, f"lastValue {last_value!r} is not a score in [0, 100]")
+
+    if status != STATUS_FORECAST:
+        for k in NULL_UNLESS_FORECAST:
+            if rec[k] is not None:
+                _fail(label, f"{status} record has non-null {k}")
+        return
+
+    if last_year is None:
+        _fail(label, "forecast record has no lastYear")
+    years = rec["years"]
+    if not isinstance(years, list) or not years:
+        _fail(label, "forecast record has empty or null years")
+    if years != list(range(int(last_year) + 1, int(outlook_year) + 1)):
+        _fail(label, f"years {years} do not run from lastYear + 1 to outlookYear {outlook_year}")
+    arrays = {}
+    for k in ("value", "lo", "hi"):
+        arr = rec[k]
+        if not isinstance(arr, list):
+            _fail(label, f"forecast record has null {k}")
+        if len(arr) != len(years):
+            _fail(label, f"{k} has length {len(arr)}, years has {len(years)}")
+        for i, v in enumerate(arr):
+            if not _number(v):
+                _fail(label, f"{k}[{i}] is {v!r}, not a number")
+            if not 0.0 <= v <= 100.0:
+                _fail(label, f"{k}[{i}] = {v} is outside [0, 100]")
+        arrays[k] = arr
+    for i, (lo, v, hi) in enumerate(zip(arrays["lo"], arrays["value"], arrays["hi"])):
+        if not lo <= v <= hi:
+            _fail(label, f"position {i}: lo {lo}, value {v}, hi {hi} are not in order")
+
+    p = rec["p"]
+    if not isinstance(p, Mapping) or set(p) != set(CHANCE_KEYS):
+        _fail(label, f"p must have exactly {list(CHANCE_KEYS)}")
+    for k in CHANCE_KEYS:
+        if not _number(p[k]) or not 0.0 <= p[k] <= 1.0:
+            _fail(label, f"p.{k} = {p[k]!r} is not in [0, 1]")
+    if abs(sum(p[k] for k in CHANCE_KEYS) - 1.0) > SUM_TOLERANCE:
+        _fail(label, f"p sums to {sum(p[k] for k in CHANCE_KEYS)}, not 1")
+    outlook = rec["outlook"]
+    if outlook not in OUTLOOK_LABELS:
+        _fail(label, f"outlook {outlook!r} is not one of {sorted(OUTLOOK_LABELS)}")
+    expected = _label_for(p, likely_threshold)
+    if outlook != expected:
+        _fail(label, f"outlook {outlook!r} disagrees with p and likelyThreshold ({expected!r})")
+
+
+def _last_published(arr: list, years: list[int]) -> tuple[Optional[int], Optional[float]]:
+    for i in range(len(arr) - 1, -1, -1):
+        if arr[i] is not None:
+            return int(years[i]), arr[i]
+    return None, None
+
+
+def validate_projections(
+    meta: Mapping[str, Any],
+    countries: list[Mapping[str, Any]],
+    timeseries: Mapping[str, Mapping[str, list]],
+    payload: Mapping[str, Any],
+) -> None:
+    """Every check in contract section 8 "Validation", plus section 7 item 6."""
+    proj = meta.get("projections") or {}
+    if proj.get("enabled") is not True:
+        _fail("meta.projections", "projections.json is published but enabled is not true")
+    for f in META_OUTLOOK_FIELDS:
+        if proj.get(f) is None:
+            _fail("meta.projections", f"{f} is null while enabled")
+
+    if payload.get("pipelineRunId") != meta.get("pipelineRunId"):
+        _fail("projections", "pipelineRunId differs from meta.pipelineRunId")
+    outlook_year = proj["outlookYear"]
+    if payload.get("outlookYear") != outlook_year:
+        _fail("projections", "outlookYear differs from meta.projections.outlookYear")
+
+    series = payload.get("series")
+    if not isinstance(series, Mapping):
+        _fail("projections", "series is not an object")
+    iso3s = {c["iso3"] for c in countries}
+    if set(series) != iso3s:
+        _fail("projections.series", f"iso3 keys differ from countries.json "
+              f"(missing {sorted(iso3s - set(series))[:5]}, extra {sorted(set(series) - iso3s)[:5]})")
+    keys = [i["key"] for i in meta["indicators"]]
+    meta_inds = proj["indicators"]
+    if set(meta_inds) != set(keys):
+        _fail("meta.projections.indicators", "keys differ from meta.indicators")
+    years = list(meta["years"])
+    threshold = proj["likelyThreshold"]
+
+    for iso3, recs in series.items():
+        if not isinstance(recs, Mapping) or set(recs) != set(keys):
+            _fail(f"projections.series[{iso3}]", "indicator keys differ from meta.indicators")
+        for key, rec in recs.items():
+            label = f"{iso3}/{key}"
+            validate_record(rec, outlook_year=outlook_year, likely_threshold=threshold, label=label)
+            held = meta_inds[key].get("status") == STATUS_HELD_BACK
+            if (rec["status"] == STATUS_HELD_BACK) != held:
+                _fail(label, f"status {rec['status']!r} disagrees with meta.projections.indicators "
+                      f"status {meta_inds[key].get('status')!r}")
+            arr = (timeseries.get(iso3) or {}).get(key)
+            if arr is None:
+                _fail(label, "no timeseries.json entry to compare lastYear and lastValue with")
+            last_year, last_value = _last_published(arr, years)
+            if rec["lastYear"] != last_year or rec["lastValue"] != last_value:
+                _fail(label, f"lastYear/lastValue {rec['lastYear']}/{rec['lastValue']} differ from "
+                      f"the last published score {last_year}/{last_value}")

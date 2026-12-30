@@ -122,3 +122,31 @@ def test_empty_series_fails_all_structural_gates():
 def test_length_mismatch_raises():
     with pytest.raises(ValueError, match="length mismatch"):
         assess_series([2014, 2015], [1.0], end_year=2024)
+
+
+def test_contract_gate_table_codes_are_all_known():
+    # docs/data-contract.md section 8 gate table, in table order.
+    from src.projections.quality_gates import (
+        GATE_REASONS,
+        REASON_BEYOND_MAX_HORIZON,
+        REASON_UNSTABLE_FIT,
+    )
+
+    assert REASON_BEYOND_MAX_HORIZON == "beyond_max_horizon"
+    assert REASON_UNSTABLE_FIT == "unstable_fit"
+    assert GATE_REASONS == {
+        "insufficient_observations",
+        "insufficient_span",
+        "stale_series",
+        "too_sparse",
+        "no_signal",
+        "beyond_max_horizon",
+        "unstable_fit",
+    }
+
+
+def test_no_signal_is_tested_on_raw_values_only():
+    # Raw value still rises; a pinned score is not an input to the gate.
+    years = _years(2010, 2024)
+    values = [5.0 + 0.5 * i for i in range(len(years))]
+    assert assess_series(years, values, end_year=2024).ok is True

@@ -4,7 +4,7 @@ import { ShowAsTable } from "../ShowAsTable";
 import { cssVars } from "./data";
 import { useSourceYears } from "../useSourceYears";
 
-/** Section 10: one row per source with a coverage bar across the years. */
+/** Section 11: one row per source with a coverage bar across the years. */
 export function SourceCards() {
   const { meta } = useDashboardData();
   const yrs = useSourceYears();

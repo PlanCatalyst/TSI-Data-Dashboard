@@ -317,6 +317,22 @@
 .chip--moderate { background: var(--need-moderate-tint); color: var(--need-moderate-ink); }
 .chip--high     { background: var(--need-high-tint);     color: var(--need-high-ink); }
 .chip--severe   { background: var(--need-severe-tint);   color: var(--need-severe-ink); }
+/* Outlook chip (indicator outlooks): label, then the leading chance. Uncertain
+   uses the hatch so it differs from Steady in greyscale; "none" is for held
+   back and unavailable outlooks. */
+.chip--improving { background: var(--o-better-tint); color: var(--n-900); }
+.chip--improving::before { background: var(--o-better); }
+.chip--steady { background: var(--o-steady-tint); color: var(--n-900); }
+.chip--steady::before { background: var(--o-steady); }
+.chip--worsening { background: var(--o-worse-tint); color: var(--n-900); }
+.chip--worsening::before { background: var(--o-worse); }
+.chip--uncertain { background: var(--n-50); color: var(--n-900); }
+.chip--uncertain::before { background: repeating-linear-gradient(135deg, var(--o-hatch) 0 2px, var(--o-null) 2px 4px); box-shadow: inset 0 0 0 1px var(--o-hatch); }
+.chip--none { background: transparent; color: var(--n-600); box-shadow: inset 0 0 0 1px var(--n-200); }
+.chip--none::before { display: none; }
+.chip__chance { font: var(--t-small); letter-spacing: 0; text-transform: none; color: var(--n-600); font-variant-numeric: tabular-nums; }
+/* Map and legend fill for an Uncertain outlook. */
+.outlook-hatch { background: repeating-linear-gradient(135deg, var(--o-hatch) 0 2px, var(--o-null) 2px 5px); }
 .badge {
   display: inline-flex; align-items: center; height: 20px; padding: 0 var(--sp-2);
   font: var(--t-eyebrow); letter-spacing: var(--track-eyebrow); text-transform: uppercase;
@@ -384,6 +400,20 @@
 .seg-btn:hover { background: var(--n-200); }
 .seg-btn[aria-checked="true"] { background: var(--pc-blue); color: var(--n-0); }
 .seg-btn:focus-visible { outline: none; box-shadow: var(--focus); position: relative; z-index: 1; }
+.seg-btn[aria-disabled="true"], .seg-btn[aria-disabled="true"]:hover { color: var(--n-400); background: var(--n-50); cursor: not-allowed; }
+
+/* Select field (design system: "Select field"): a label above a native
+   select or range input. Used for long lists such as the outlook indicator
+   picker, where a segmented control would not fit. */
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); min-width: 0; }
+.field--grow { flex: 1 1 220px; }
+.field select {
+  min-height: 36px; padding: 0 var(--sp-2); border: var(--rule-strong); border-radius: var(--radius);
+  background: var(--n-0); color: var(--n-900); font: var(--t-body); max-width: 100%;
+}
+.field select:focus-visible { outline: none; border-color: var(--pc-blue); box-shadow: var(--focus); }
+.field select:disabled { color: var(--n-400); background: var(--n-50); cursor: not-allowed; }
+.field input[type="range"] { width: 100%; accent-color: var(--pc-blue); min-height: 28px; }
 
 /* Disclosure (design system: "Disclosure").
    Header button + a panel that eases open downward over --dur-move. The panel is measured
@@ -524,3 +554,61 @@
 .disc.sd-block .disc-btn:hover { background: var(--n-50); color: inherit; }
 .disc.sd-block .disc-btn:focus-visible { box-shadow: inset var(--focus); }
 .disc.sd-block .disc-inner { padding: 0; }
+
+/* outlook: map start (owned by the map outlook view and country panel) */
+/* View switch and indicator picker above the map. The row is the same in both
+   views (the picker is disabled in Scores), so switching never moves the map. */
+.map-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3) var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--n-0); border-top: var(--rule); }
+.map-toolbar .field { flex: 0 1 320px; }
+.map-toolbar .field select { width: 100%; }
+.map-toolbar-note { margin: 0; align-self: center; }
+/* Outlook legend keeps one width and a minimum height across loading, error
+   and filled states, so the box does not jump when the file arrives. */
+.map-legend--outlook { width: 240px; min-height: 11rem; align-content: start; }
+.map-legend--outlook .state { padding: var(--sp-2) 0; gap: var(--sp-2); }
+.map-legend--outlook .state .h2 { font: var(--t-small); font-weight: 600; }
+.map-outlook-table { padding: var(--sp-4); background: var(--n-0); border-top: var(--rule); }
+/* Country panel: the outlook chip slot beside the latest value is reserved
+   while outlooks load, and the band note sits under each indicator chart.
+   The slot is 108px, the width of the widest label row ("Worsening"), so the
+   chance wraps under the label instead of running into the chart column. */
+.ind-outlook-chip { margin-top: var(--sp-1); min-height: 22px; }
+.ind-outlook-chip .chip { white-space: normal; flex-wrap: wrap; height: auto; min-height: 22px; row-gap: 0; padding-block: 3px; }
+.ind-outlook-note { margin: var(--sp-1) 0 0; font: var(--t-small); color: var(--n-600); line-height: 1.35; }
+/* On a narrow map the indicator dropdown directly above names the indicator,
+   so the legend drops its title and keeps the Scores legend's height. */
+@media (max-width: 480px) {
+  .map-legend--outlook { width: auto; max-width: 11rem; min-height: 0; }
+  .map-legend--outlook > .eyebrow { display: none; }
+}
+/* outlook: map end */
+
+/* outlook: explore-compare start (owned by the Explore and Compare outlook columns) */
+.outlook-picker { display: grid; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.outlook-note-text { margin: 0 0 var(--sp-2); }
+.outlook-note.state { padding: var(--sp-3); min-height: 56px; width: 100%; box-sizing: border-box; }
+.outlook-note p { margin: 0; }
+
+/* Explore table columns */
+.ind-table th.outlook-off { color: var(--n-400); font-weight: 600; white-space: normal; cursor: not-allowed; }
+.outlook-off-note { display: block; font: var(--t-small); text-transform: none; letter-spacing: 0; color: var(--n-600); }
+.outlook-change { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.outlook-none { color: var(--n-600); }
+.outlook-cell-loading { display: block; width: 88px; height: 20px; background: var(--n-100); position: relative; overflow: hidden; }
+.outlook-cell-loading::after { content: ""; position: absolute; inset: 0; width: 40%; background: var(--n-200); animation: load var(--dur-draw) var(--ease-move) infinite; }
+@media (prefers-reduced-motion: reduce) { .outlook-cell-loading::after, .outlook-note .bar::after { animation: none; } }
+
+/* Compare outlook table: scrolls inside this container, never the page. */
+.outlook-cmp { min-width: 0; max-width: 100%; }
+.outlook-cmp-note { margin: var(--sp-2) 0 0; }
+.outlook-cmp-title { font-size: 11px; font-weight: 700; color: var(--n-600); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 10px; }
+.outlook-scroll { overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; background: var(--n-0); border: var(--rule); }
+.outlook-table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 12px; }
+.outlook-table th, .outlook-table td { padding: 7px var(--sp-3); border-bottom: 1px solid var(--n-100); text-align: left; vertical-align: middle; white-space: nowrap; }
+.outlook-table thead th { font-size: 10px; font-weight: 700; color: var(--n-600); text-transform: uppercase; letter-spacing: .4px; border-bottom: var(--rule); }
+.outlook-table tbody th { font-weight: 500; color: var(--n-800); }
+/* Names wrap in a capped column. At 400 px it leaves room for the widest outlook chip (about 205 px). */
+.outlook-table th:first-child { position: sticky; left: 0; background: var(--n-0); box-shadow: 1px 0 0 var(--n-200); z-index: 1; width: clamp(7rem, 30vw, 18rem); white-space: normal; overflow-wrap: anywhere; }
+.outlook-group td { background: var(--n-50); color: var(--n-600); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.outlook-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: var(--sp-1); }
+/* outlook: explore-compare end */

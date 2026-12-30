@@ -2,9 +2,9 @@ import type { SectionContent } from "./types";
 
 export const section: SectionContent = {
   id: "glossary",
-  number: 13,
+  number: 14,
   title: "Glossary",
-  keywords: ["terms", "definitions", "need", "benchmark", "clamp", "basket", "pillar", "subdomain", "indicator", "iso3", "sdg"],
+  keywords: ["terms", "definitions", "need", "benchmark", "clamp", "basket", "pillar", "subdomain", "indicator", "iso3", "sdg", "outlook", "forecast band", "calibration", "material change", "held back", "track record"],
   answer: [
     "These are the terms used across this page, in plain language. Words with a dotted underline show their meaning when you hover or focus them.",
   ],

@@ -28,6 +28,13 @@ scoring rule for indicators with a defined benchmark (replacing `clamp`):
 values below the benchmark are spread across the low end of the range instead
 of all clamping to the same floor score. See `indicators/SCORING_AUDIT.md`.
 
+**2026-12-14 (schemaVersion 1.2.0, additive):** `meta.projections` gains the
+outlook fields (§2 field notes) and `/v1/projections.json` is defined as one
+outlook record per country and indicator (§8). The earlier §8 row array was
+never published, so no consumer reads it. Consumers that ignore the new meta
+fields and do not fetch `projections.json` keep reading valid payloads, so this
+is a minor bump. Spec: `docs/spec-forecasting.md`.
+
 **Illustrative examples:** sample payloads below (for example the 185-country and
 2014-2024 year lists) are shapes, not current counts. Authoritative current values come
 from the published `meta.json`.
@@ -38,6 +45,7 @@ from the published `meta.json`.
 /v1/meta.json
 /v1/countries.json
 /v1/timeseries.json
+/v1/projections.json   (only when meta.projections.enabled; gzip, see §8)
 ```
 
 Content-Type: `application/json; charset=utf-8`
@@ -81,15 +89,45 @@ bootstrap, caches in React context.
 
 ```jsonc
 {
-  "schemaVersion": "1.1.0",
+  "schemaVersion": "1.2.0",
   "generatedAt": "2026-04-23T12:00:00Z",
   "pipelineRunId": "2026H1-abcdef01",
   "scoringDirection": "higher_is_better",
   "years": [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024],
   "projections": {
-    "enabled": false,
-    "firstProjectedYear": null,
-    "note": "Projection band coming soon."
+    "enabled": true,
+    "firstProjectedYear": 2025,
+    "note": "",
+    "lastObservedYear": 2024,
+    "outlookYear": 2027,
+    "horizonYears": 3,
+    "maxHorizon": 4,
+    "bandLevel": 0.8,
+    "materialChange": 2,
+    "likelyThreshold": 0.66,
+    "hitRateTolerance": 0.05,
+    "maxErrorVsNoChange": 0.1,
+    "model": "arima_1_1_0",
+    "calibratedRunId": "2026H2-abcdef01",
+    "indicators": {
+      "u5mr": {
+        "status": "forecast",
+        "hitRate": 0.79,
+        "errorVsNoChange": -0.06,
+        "checks": 1840,
+        "failedTest": null,
+        "trackRecord": null
+      },
+      "mmr": {
+        "status": "held_back",
+        "hitRate": 0.61,
+        "errorVsNoChange": 0.02,
+        "checks": 1712,
+        "failedTest": "hit_rate",
+        "trackRecord": { "hitRate": 0.58, "checks": 690, "previousRunId": "2026H1-0123abcd" }
+      }
+      // ... one entry per indicator key in meta.indicators ...
+    }
   },
   "regions": [
     { "code": "afe", "label": "Africa Eastern & Southern" },
@@ -172,8 +210,40 @@ bootstrap, caches in React context.
 - `years`: same for every country; publisher pads with trailing nulls per
   country where data ends earlier. Frontend assumes this array defines index
   positions for every `timeseries.json` array.
-- `projections.enabled`: if `false`, frontend hides the projection band and
-  shows the `note` text.
+- `projections.enabled`: if `false`, `projections.json` is not published for
+  this run. The frontend disables its outlook controls and shows `note`
+  ("Forecasts are not available in this release."). Every other
+  `projections` field below is then `null`, and `indicators` is `{}`.
+- `projections.*` outlook fields, **added 2026-12-14 (schemaVersion 1.2.0)**.
+  Values come from the `forecast:` block in `src/config/settings.yaml`, so
+  the About page reads every method number from here and none is typed into
+  frontend content:
+  - `lastObservedYear`: the last entry of `years`. `firstProjectedYear` is
+    `lastObservedYear + 1`.
+  - `outlookYear`: `lastObservedYear + horizonYears`.
+  - `horizonYears`, `maxHorizon`: integer years. A series whose last
+    observation is more than `maxHorizon` years before `outlookYear` is
+    `unavailable`.
+  - `bandLevel`: the published band's nominal coverage, e.g. `0.8`.
+  - `materialChange`: score points that separate a move from steady.
+  - `likelyThreshold`: chance at which a label other than Uncertain is shown.
+  - `hitRateTolerance`, `maxErrorVsNoChange`: the publish test. An indicator
+    is published when `|hitRate - bandLevel| <= hitRateTolerance` and
+    `errorVsNoChange <= maxErrorVsNoChange`.
+  - `model`: model id, currently `arima_1_1_0`.
+  - `calibratedRunId`: the run whose backtest produced the calibration.
+  - `indicators[key]`: one entry per indicator key in `indicators`.
+    `status` is `forecast` or `held_back`. `hitRate` is the held-out share of
+    backtest values inside the band, pooled over horizons 1 to `maxHorizon`.
+    `errorVsNoChange` is the model's mean absolute error over the same
+    checks divided by that of a "no change" forecast, minus 1 (negative is
+    better than no change). `checks` is the number of held-out checks.
+    `failedTest` is `hit_rate`, `error_vs_no_change` or `null`. When an
+    indicator has no held-out checks, `hitRate` and `errorVsNoChange` are
+    `null`, `status` is `held_back` and `failedTest` is
+    `insufficient_checks`. `trackRecord` is `null` on the first run after
+    release; afterwards it compares the previous run's archived forecasts
+    with values now published: `{hitRate, checks, previousRunId}`.
 - `pillars[*].repIndicator`: single indicator whose score is used as the pillar
   score when a pillar has exactly one indicator (women, climate, pri). Also
   lets the frontend draw a "headline indicator" badge per pillar.
@@ -430,8 +500,10 @@ only so backend engineers understand what NOT to ship:
 - Regional averages: mean of country scores within a region, weighted equally.
   Computed client-side in the Explore regional panel.
 - Per-country rankings, filtering, sorting: all client-side.
-- Projected year values: not shipped. Frontend shows a faded band with
-  "projections coming soon" until `meta.projections.enabled === true`.
+- Expected change for an outlook: the last `value` entry minus `lastValue`
+  (§8). Used to sort Explore; not shipped.
+- Outlook counts per label for the map legend: counted client-side from
+  `projections.json`.
 
 ---
 
@@ -447,7 +519,10 @@ The publish step MUST verify before upload:
 4. Every `timeseries.json[iso3]` has exactly the 32 indicator keys from
    `meta.indicators`, each an array of length `meta.years.length`.
 5. All non-null numeric scores fall in `[0, 100]`.
-6. Where `indicatorStatus` is present (§3.1): every `status` is one of
+6. When `meta.projections.enabled` is `true`: every check in §8
+   "Validation" on `projections.json`, and `meta.projections` has every
+   outlook field non-null.
+7. Where `indicatorStatus` is present (§3.1): every `status` is one of
    `scored` / `out_of_scope` / `incomplete_data`; `scored` entries have a
    non-null score for that indicator; non-`scored` entries have a `null` score;
    `missingComponents` is non-empty exactly when `status` is
@@ -457,36 +532,102 @@ A validation failure aborts the upload; the existing `/v1/` remains live.
 
 ---
 
-## 8. Interval forecast rows (projections extension)
+## 8. `projections.json` (indicator outlooks)
 
-**Status:** preparatory for when `meta.projections.enabled` flips to `true`.
-The historical `/v1/{meta,countries,timeseries}.json` shapes in §2-§4 are
-unchanged by this section. When published, interval rows are written to
-`/v1/projections.json` (array of the row shape below) **before** `meta.json`.
-Publish is atomic: payload files first, `meta.json` last, so a mid-payload
-failure never writes meta, so the previous live snapshot stays marked ready.
-Forecast rows are validated by `src.projections.validate.validate_payload`
-**before** any publish that would ship them; a validation failure aborts
-upload (same rule as §7).
+**2026-12-14 (schemaVersion 1.2.0, additive to `meta.json`).** This section
+replaces the earlier row-array shape, which was never published and has no
+consumer. Method and rationale: `docs/spec-forecasting.md`.
 
-Per `iso3 × indicator_code × year` projection row:
+`/v1/projections.json` carries one outlook record per `iso3 x indicator`. It is
+published only when `meta.projections.enabled` is `true`, it is uploaded
+**before** `meta.json` (same atomic order as §7), and it is uploaded with
+`Content-Encoding: gzip`. The frontend fetches it only when an outlook surface
+is opened, and ignores it when its `pipelineRunId` differs from
+`meta.pipelineRunId` (a file left from another run).
 
-| Field | Required | Notes |
-|-------|----------|-------|
-| `iso3` | yes | 3-letter ISO 3166-1 alpha-3 join key |
-| `indicator_code` | yes | Frontend indicator key (e.g. `"uhc"`) or stable series code |
-| `year` | yes | Integer calendar year (projected year) |
-| `value` | optional | Point estimate. May be `null` even on a `forecast` row when only an interval is published. Must be `null` on `unavailable` rows. |
-| `value_lo` | yes* | Interval lower bound. Required (finite) when `status`/`record_type` is `"forecast"`; must be `null` when `"unavailable"`. |
-| `value_hi` | yes* | Interval upper bound. Required (finite) when `"forecast"`; must be `null` when `"unavailable"`. Must satisfy `value_lo <= value_hi`. When `value` is present it must lie inside `[value_lo, value_hi]`. |
-| `status` / `record_type` | yes (one of) | `"forecast"` or `"unavailable"`. Aliases: either key is accepted; if both are set they must agree. |
-| `unavailable_reason` | conditional | Machine-readable gate code when status is `"unavailable"`; must be `null` on `"forecast"` rows. |
+```jsonc
+{
+  "pipelineRunId": "2026H2-abcdef01",
+  "outlookYear": 2027,
+  "series": {
+    "KEN": {
+      // forecast: published indicator, series passed every gate
+      "u5mr": {
+        "status": "forecast",
+        "lastYear": 2024,
+        "lastValue": 61.2,
+        "years": [2025, 2026, 2027],
+        "value": [62.0, 62.7, 63.3],
+        "lo":    [60.9, 60.8, 60.6],
+        "hi":    [63.1, 64.6, 66.0],
+        "p": { "better": 0.7135, "steady": 0.2410, "worse": 0.0455 },
+        "outlook": "improving"
+      },
+      // unavailable: the series failed a gate (reason is in the pipeline log only)
+      "uhc": {
+        "status": "unavailable",
+        "lastYear": 2021, "lastValue": 54.0,
+        "years": null, "value": null, "lo": null, "hi": null,
+        "p": null, "outlook": null
+      },
+      // held_back: the indicator failed the publish test for every country
+      "mmr": {
+        "status": "held_back",
+        "lastYear": 2023, "lastValue": 48.5,
+        "years": null, "value": null, "lo": null, "hi": null,
+        "p": null, "outlook": null
+      }
+      // ... every indicator key from meta.indicators ...
+    }
+    // ... every iso3 from countries.json ...
+  }
+}
+```
+
+### Field notes
+
+- `series`: every `iso3` from `countries.json`, and under each, every indicator
+  `key` from `meta.indicators` (including `aggregate: false` ones). A missing
+  key is a bug, the same rule as `timeseries.json`.
+- Every key is present on every record. Absent values are `null` (§1).
+- `status`:
+  - `forecast`: the indicator passed the publish test and this series passed
+    the eligibility gates.
+  - `unavailable`: the indicator is published but this series failed a gate
+    (below) or its horizon to `outlookYear` exceeds `max_horizon`.
+  - `held_back`: the indicator failed the publish test. Every country carries
+    `held_back` for it, and `meta.projections.indicators[key].status` is
+    `held_back`.
+- `lastYear`, `lastValue`: the latest year with a published score for this
+  series and that score, equal to the last non-null entry of
+  `timeseries.json[iso3][key]`. Both `null` when the series has no score.
+  Present on every status.
+- `years`: forecast years from `lastYear + 1` to `outlookYear` inclusive, so
+  its length is `outlookYear - lastYear`
+  (`meta.projections.horizonYears` to `meta.projections.maxHorizon`).
+  `null` unless `status` is `forecast`.
+- `value`, `lo`, `hi`: arrays aligned with `years`. Median and the bounds of
+  the calibrated band at `meta.projections.bandLevel`, as scores in `[0, 100]`,
+  `higher_is_better`, rounded to 1 decimal. `lo <= value <= hi` at every
+  position. The pipeline forecasts raw values and scores them with the same
+  scorer and parameters as the published history; the orientation flip still
+  happens only in the publisher (§5). `null` unless `status` is `forecast`.
+- `p`: chances for the outlook year against `lastValue`, from seeded draws of
+  the calibrated forecast. `better` = share at least
+  `meta.projections.materialChange` points above `lastValue`, `worse` = share
+  at least that far below, `steady` = the rest. Each is in `[0, 1]`, rounded to
+  4 decimals, and the three sum to 1 within 0.001. `null` unless `status` is
+  `forecast`.
+- `outlook`: `improving`, `steady` or `worsening` when `p.better`, `p.steady`
+  or `p.worse` is at least `meta.projections.likelyThreshold`; otherwise
+  `uncertain`. `null` unless `status` is `forecast`.
 
 ### Quality gates (eligibility)
 
-Before a series may emit `"forecast"` rows, `src.projections.quality_gates.assess_series`
-must pass for that `iso3 × indicator`. Failures produce `"unavailable"` rows
-instead. Gate codes (also valid `unavailable_reason` values):
+`src.projections.quality_gates.assess_series` runs on the raw input series of
+each `iso3 x indicator`. A failure gives an `unavailable` record. Gate codes
+are written to the pipeline log and the private archive, never to the public
+payload:
 
 | Code | Rule |
 |------|------|
@@ -494,41 +635,52 @@ instead. Gate codes (also valid `unavailable_reason` values):
 | `insufficient_span` | `span_years < 8` where `span_years = last_obs_year - first_obs_year` |
 | `stale_series` | `last_obs_year < end_year - 3` |
 | `too_sparse` | missing fraction over the inclusive `[first_obs, last_obs]` window `> 0.4` |
-| `no_signal` | near-zero variance among non-null observations |
+| `no_signal` | near-zero variance among non-null raw observations |
+| `beyond_max_horizon` | `outlookYear - last_obs_year > max_horizon` |
+| `unstable_fit` | the model fit or its forecast is not finite |
+
+`no_signal` is tested on raw values. A series whose score is pinned at 100
+while its raw value still moves is forecast.
 
 ### UX copy
 
-Frontend must show a single shared string for any unavailable forecast, regardless
-of which gate fired:
+One shared string for every `unavailable` record, whichever gate fired:
 
 > Forecast unavailable due to insufficient information.
 
-`unavailable_reason` is for logs / support only; do not invent per-reason user copy.
+`held_back` records show "This indicator is not forecast" with a link to the
+About section. No per-reason copy.
 
-### Example rows
+### Validation (added to §7)
 
-```jsonc
-// Publishable interval forecast
-{
-  "iso3": "KEN",
-  "indicator_code": "uhc",
-  "year": 2027,
-  "value": 62.0,
-  "value_lo": 58.0,
-  "value_hi": 66.0,
-  "status": "forecast",
-  "unavailable_reason": null
-}
+When `projections.json` is published, `validate_payload` also checks, and a
+failure aborts the whole upload (§7):
 
-// Gate failure, no numeric estimate
-{
-  "iso3": "SSD",
-  "indicator_code": "uhc",
-  "year": 2027,
-  "value": null,
-  "value_lo": null,
-  "value_hi": null,
-  "status": "unavailable",
-  "unavailable_reason": "insufficient_observations"
-}
-```
+1. `pipelineRunId` equals `meta.pipelineRunId`; `outlookYear` equals
+   `meta.projections.outlookYear`.
+2. `series` has exactly the `iso3` keys of `countries.json`, and each has
+   exactly the indicator keys of `meta.indicators`.
+3. Every record has all nine keys; `status` is one of the three values.
+4. `forecast` records: `years` is non-empty, consecutive, starts at
+   `lastYear + 1` and ends at `outlookYear`; `value`, `lo`, `hi` have the same
+   length and no `null`; every number is in `[0, 100]` and
+   `lo <= value <= hi`; `p` sums to 1 within 0.001; `outlook` is one of the
+   four labels and agrees with `p` and `likelyThreshold`.
+5. `unavailable` and `held_back` records: `years`, `value`, `lo`, `hi`, `p`
+   and `outlook` are all `null`.
+6. Every record of an indicator is `held_back` exactly when
+   `meta.projections.indicators[key].status` is `held_back`.
+
+### Failure and rollback
+
+A failure inside the forecast stage does not block the historical refresh. The
+run publishes `meta.json`, `countries.json` and `timeseries.json` with
+`meta.projections.enabled: false` and does not upload `projections.json`.
+Setting `runtime.run_forecasts: false` gives the same result.
+
+### Private archive (not part of the contract)
+
+Each run writes its full forecast records (with gate codes), calibration
+factors and `scorecard.csv` to the run's raw data store snapshot under
+`forecasts/` and to the private pipeline sources container under
+`archive/forecasts/<runId>/`. The frontend never reads them (invariant 1).

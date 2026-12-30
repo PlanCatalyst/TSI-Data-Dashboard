@@ -2,7 +2,7 @@ import type { Decision, DecisionStatus } from "./types";
 
 /**
  * Every material pipeline data decision, in one place (REQ9.12). The status
- * chips in each section and the log in section 12 read from this list, so a
+ * chips in each section and the log in section 13 read from this list, so a
  * decision changes here and nowhere else. Entries name no people or roles.
  */
 
@@ -233,15 +233,48 @@ export const DECISIONS: Decision[] = [
     section: "odd-charts",
   },
   {
-    id: "projections-off",
-    title: "No projections in this update",
-    consideration: "Forecasts need long, recent, steady series. Many series fail at least one of those tests.",
-    decision: "Projections are switched off. When on, a series must pass five quality checks, and we never carry the last value forward as a forecast.",
-    why: "A forecast built on thin data is worse than no forecast for a tool that helps people decide where to look.",
-    date: "2026-10-15",
+    id: "forecast-band-level",
+    title: "Forecast bands show the 80% range",
+    consideration: "A forecast band needs a stated level, and the band has to contain the later value that often when it is tested on past years.",
+    decision: "Each band is the range that held the later value 80% of the time in tests on past years, after calibration. The band level is the same for every indicator.",
+    why: "After calibration, the 80% band held the later value 77% to 79% of the time on countries the calibration was not fitted on. The band is also narrow enough to read on the score scale. A 95% band had to be widened 1.5 to 1.75 times and still held the later value only 94% of the time. We review the level if the track record is outside the publish test range for two updates in a row.",
+    date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "missing-data",
+    section: "forecasting",
+  },
+  {
+    id: "forecast-material-change",
+    title: "A change under 2 points counts as steady",
+    consideration: "An outlook label needs a smallest change that counts as a move. Scores also shift a little from one update to the next with no real change in the country.",
+    decision: "A score has to move at least 2 points by the outlook year to count as better or worse. A smaller move counts as steady.",
+    why: "A 2 point threshold separates a real move from scoring noise. A 1 point threshold labels more series, but more labels change from one update to the next. We review the threshold if more than 20% of published series change label between two updates.",
+    date: "2026-11-27",
+    status: "locked",
+    issues: [],
+    section: "forecasting",
+  },
+  {
+    id: "forecast-momentum-model",
+    title: "Forecasts use each series' own momentum only",
+    consideration: "A forecast can use only the series itself, or add other inputs such as related indicators, other countries or planned events.",
+    decision: "We fit one ARIMA(1,1,0) model to each country and indicator, with no constant term. It uses only that series' past values. There are no other inputs, no scenarios and no settings a reader can change.",
+    why: "The same simple model can be fitted and tested on every series. Its test results are published with it. On past years, its error was about 6% smaller overall than the error of a forecast of no change. Models with other inputs are not part of this release.",
+    date: "2026-11-27",
+    status: "locked",
+    issues: [],
+    section: "forecasting",
+  },
+  {
+    id: "forecast-publish-test",
+    title: "Each indicator passes a test before its forecasts are published",
+    consideration: "Forecasts are more accurate for some indicators than for others. One accuracy figure for all indicators hides the weak ones.",
+    decision: "An indicator is published only when two tests pass on countries the calibration was not fitted on. Its band held the later value within 5 points of the stated level, and its average error is no more than 10% larger than the error of a forecast of no change. An indicator that fails is held back. Every country shows \"Not forecast\" for it.",
+    why: "A reader can rely on an outlook only if its own indicator was tested. The forecasting section lists each indicator's result, so a held back indicator is visible and the reason is stated.",
+    date: "2026-11-27",
+    status: "locked",
+    issues: [],
+    section: "forecasting",
   },
   {
     id: "refresh-cycle",

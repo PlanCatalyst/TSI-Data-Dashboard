@@ -2,16 +2,10 @@ import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { GlossaryTerm } from "./GlossaryTerm";
+import type { Facts } from "./facts";
 
-/** Live facts substituted for {name} in content strings. */
-export type Facts = {
-  countries: string;
-  indicators: string;
-  pillars: string;
-  subdomains: string;
-  firstYear: string;
-  lastYear: string;
-};
+/** Live facts substituted for {name} in content strings (keys and values: facts.ts). */
+export type { Facts };
 
 // [[term]] or [[term|label]], ((section|label)), {fact}
 const TOKEN = /\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]|\(\(([a-z0-9-]+)\|([^)]+)\)\)|\{([a-zA-Z]+)\}/g;

@@ -1,9 +1,5 @@
-"""Forecast / projection contract helpers (quality gates + payload validation).
-
-PR A scope: series quality gates and pre-publish validation of interval
-forecast rows. The forecast model (PR B) and orchestrator wiring (PR C) live
-elsewhere.
-"""
+"""Forecast contract helpers: series quality gates and projections.json validation
+(docs/data-contract.md section 8). The forecast stage lives in ``src.forecasting``."""
 
 from src.projections.quality_gates import (
     GATE_REASONS,
@@ -12,9 +8,10 @@ from src.projections.quality_gates import (
     assess_series,
 )
 from src.projections.validate import (
-    FORECAST_RECORD_TYPES,
+    RECORD_STATUSES,
     ProjectionValidationError,
-    validate_payload,
+    validate_projections,
+    validate_record,
 )
 
 __all__ = [
@@ -22,7 +19,8 @@ __all__ = [
     "UX_UNAVAILABLE_COPY",
     "GateResult",
     "assess_series",
-    "FORECAST_RECORD_TYPES",
+    "RECORD_STATUSES",
     "ProjectionValidationError",
-    "validate_payload",
+    "validate_projections",
+    "validate_record",
 ]

@@ -57,7 +57,7 @@ export const TB_RECORD = {
   published: 81.6,
 } as const;
 
-// ── Audit (section 11) ──────────────────────────────────────────────────────
+// ── Audit (section 12) ──────────────────────────────────────────────────────
 
 export const AUDIT = {
   /** Fetch the audit ran against. */
@@ -77,7 +77,7 @@ export const AUDIT = {
   ],
 } as const;
 
-// ── What changed since the last release (section 14) ────────────────────────
+// ── What changed since the last release (section 15) ────────────────────────
 
 export const CHANGELOG: { date: string; text: string }[] = [
   { date: "2026-11-03", text: "Every benchmark-based indicator now scores on a soft floor: 75 at the benchmark, rising to 100 for the best country on record, instead of 100 for every country past the benchmark. Four macro-security components (income, fragility, debt risk, concentration) are now published on their own, alongside the combined index. Agriculture aid is measured against national income in constant 2022 dollars on both sides of the ratio. Debt risk now requires all three input ratios; a partial set shows no score." },

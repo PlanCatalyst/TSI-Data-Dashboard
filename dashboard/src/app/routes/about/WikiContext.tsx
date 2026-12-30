@@ -4,7 +4,7 @@ import { SECTIONS, resolveAnchor } from "../../../content/about";
 import { readAboutPrefs, writeAboutPrefs } from "../../../hooks/useAboutPrefs";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { useDashboardData } from "../../../state/dashboard-context";
-import type { Facts } from "./rich";
+import { forecastFacts, forecastSettings, type Facts } from "./facts";
 
 /**
  * State shared by the rail, the sections and the inline controls: which
@@ -15,6 +15,8 @@ import type { Facts } from "./rich";
 
 type WikiState = {
   facts: Facts;
+  /** True when the release publishes forecasts and meta.projections carries every method setting. */
+  forecastsOn: boolean;
   /** True at 1024 px and wider. */
   wide: boolean;
   railOpen: boolean;
@@ -76,13 +78,16 @@ export function WikiProvider({ children, anchor }: PropsWithChildren<{ anchor: s
       subdomains: meta ? String(meta.subdomains.length) : "",
       firstYear: meta ? String(meta.years[0]) : "",
       lastYear: meta ? String(meta.years[meta.years.length - 1]) : "",
+      ...forecastFacts(meta),
     }),
     [meta, countries.length],
   );
+  const forecastsOn = forecastSettings(meta) !== null;
 
   const value = useMemo<WikiState>(
     () => ({
       facts,
+      forecastsOn,
       wide,
       railOpen,
       setRailOpen,
@@ -96,7 +101,7 @@ export function WikiProvider({ children, anchor }: PropsWithChildren<{ anchor: s
       activeId,
       setActiveId,
     }),
-    [facts, wide, railOpen, setRailOpen, expanded, setExpanded, expandAll, collapseAll, query, activeId],
+    [facts, forecastsOn, wide, railOpen, setRailOpen, expanded, setExpanded, expandAll, collapseAll, query, activeId],
   );
 
   return <WikiContext.Provider value={value}>{children}</WikiContext.Provider>;

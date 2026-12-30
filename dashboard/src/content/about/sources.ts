@@ -1,6 +1,6 @@
 /**
  * The data sources. They open the About page as a grid of cells (requirements
- * REQ9.16) and feed the coverage bars in section 10.
+ * REQ9.16) and feed the coverage bars in section 11.
  */
 
 export type SourceId = "sdg" | "wdi" | "wgi" | "ids" | "undp" | "ndgain";

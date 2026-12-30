@@ -2,7 +2,7 @@ import type { SectionContent } from "./types";
 
 export const section: SectionContent = {
   id: "decisions",
-  number: 12,
+  number: 13,
   title: "Choices we made, and why",
   keywords: ["decisions", "choices", "locked", "pending", "open", "status", "history", "log"],
   answer: [

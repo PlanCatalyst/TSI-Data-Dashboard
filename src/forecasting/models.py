@@ -1,63 +1,83 @@
-"""Single interval-producing model: ARIMA(1,1,0) with 95% confidence intervals."""
+"""The single forecast model: ARIMA(1,1,0), no constant, maximum likelihood.
 
+One fit per country and series, in raw units. Missing years inside the
+series stay as NaN and the state-space likelihood skips them. The series is
+standardised before fitting and the output scaled back: the model has no
+constant, so this changes nothing mathematically but keeps the optimiser
+stable on series measured in thousands or in thousandths.
+"""
 from __future__ import annotations
 
-from typing import Sequence, Tuple
+import warnings
+from dataclasses import dataclass
+from typing import Sequence
 
 import numpy as np
-import pandas as pd
+from statsmodels.tools.sm_exceptions import ConvergenceWarning
 from statsmodels.tsa.arima.model import ARIMA
 
-
 MODEL_NAME = "arima_1_1_0"
-DEFAULT_ALPHA = 0.05  # 95% CI
+ORDER = (1, 1, 0)
 
 
 class UnstableForecastFit(RuntimeError):
-    """Raised when the model fit or interval forecast is not usable."""
+    """The fit failed or its forecast is not finite (gate code ``unstable_fit``)."""
 
 
-def forecast_arima_110(
-    years: Sequence[int],
-    values: Sequence[float],
-    *,
-    steps: int,
-    alpha: float = DEFAULT_ALPHA,
-) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Fit ARIMA(1,1,0) and return (forecast_years, mean, lo, hi).
+@dataclass(frozen=True)
+class FitResult:
+    """Predictive median and standard deviation for horizons 1..steps."""
 
-    ``lo`` / ``hi`` are the ``alpha`` confidence interval bounds from
-    statsmodels ``get_forecast(...).conf_int()``.
-    """
+    median: np.ndarray
+    sd: np.ndarray
+    param_names: tuple[str, ...]
+    convergence_warnings: int
+
+
+def fit_arima_110(years: Sequence[int], values: Sequence[float], *, steps: int) -> FitResult:
+    """Fit ARIMA(1,1,0) without a constant and forecast ``steps`` years past the
+    last observation. Raises ``UnstableForecastFit`` on any failure."""
     if steps < 1:
-        raise ValueError("steps must be >= 1")
-
-    y_idx = pd.PeriodIndex([int(y) for y in years], freq="Y")
-    y = pd.Series(np.asarray(values, dtype=float), index=y_idx, name="value")
-    y = y.sort_index()
-    if y.index.has_duplicates:
+        raise ValueError("steps must be at least 1")
+    ys = np.asarray([int(y) for y in years], dtype=int)
+    vs = np.asarray(values, dtype=float)
+    if ys.size != vs.size or ys.size < 3:
+        raise UnstableForecastFit("series too short to fit")
+    if not np.all(np.isfinite(vs)):
+        raise UnstableForecastFit("series has non-finite values")
+    order = np.argsort(ys, kind="stable")
+    ys, vs = ys[order], vs[order]
+    if np.any(np.diff(ys) <= 0):
         raise UnstableForecastFit("duplicate years in series")
 
+    centre = float(np.mean(vs))
+    scale = float(np.std(vs))
+    if not np.isfinite(scale) or scale <= 0.0:
+        raise UnstableForecastFit("series has no variation")
+
+    endog = np.full(int(ys[-1] - ys[0]) + 1, np.nan)
+    endog[ys - ys[0]] = (vs - centre) / scale
+
+    n_conv = 0
     try:
-        fitted = ARIMA(y, order=(1, 1, 0)).fit()
-        pred = fitted.get_forecast(steps=steps)
-        mean = np.asarray(pred.predicted_mean, dtype=float)
-        ci = np.asarray(pred.conf_int(alpha=alpha), dtype=float)
-    except Exception as exc:  # statsmodels raises varied numerical errors
-        raise UnstableForecastFit(str(exc)) from exc
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            # trend="n": with d=1 a "t" trend would be a drift term; "n" has none.
+            result = ARIMA(endog, order=ORDER, trend="n").fit(method="statespace")
+            pred = result.get_forecast(steps=steps)
+            median = np.asarray(pred.predicted_mean, dtype=float) * scale + centre
+            sd = np.asarray(pred.se_mean, dtype=float) * scale
+        n_conv = sum(1 for w in caught if issubclass(w.category, ConvergenceWarning))
+    except Exception as exc:  # statsmodels raises many numerical error types
+        raise UnstableForecastFit(f"{type(exc).__name__}: {exc}") from exc
 
-    if ci.ndim != 2 or ci.shape != (steps, 2):
-        raise UnstableForecastFit("confidence interval shape mismatch")
-    if mean.shape != (steps,):
-        raise UnstableForecastFit("forecast mean shape mismatch")
-    if not np.all(np.isfinite(mean)) or not np.all(np.isfinite(ci)):
-        raise UnstableForecastFit("non-finite forecast or intervals")
-
-    lo_raw = ci[:, 0]
-    hi_raw = ci[:, 1]
-    # Enforce lo <= hi when floating noise swaps bounds.
-    lo = np.minimum(lo_raw, hi_raw)
-    hi = np.maximum(lo_raw, hi_raw)
-    last_year = int(y.index[-1].year)
-    forecast_years = np.arange(last_year + 1, last_year + 1 + steps, dtype=int)
-    return forecast_years, mean, lo, hi
+    if median.shape != (steps,) or sd.shape != (steps,):
+        raise UnstableForecastFit("forecast shape mismatch")
+    if not (np.all(np.isfinite(median)) and np.all(np.isfinite(sd)) and np.all(sd > 0)):
+        raise UnstableForecastFit("non-finite forecast or standard deviation")
+    return FitResult(
+        median=median,
+        sd=sd,
+        param_names=tuple(result.param_names),
+        convergence_warnings=n_conv,
+    )

@@ -8,6 +8,11 @@
  *   [[basket]] or [[basket|basket rule]]   glossary term with a hover definition
  *   ((scoring|how scores work))            link to another About section
  *   {countries}                            live fact from the loaded contract
+ *
+ * The fact names are listed in app/routes/about/facts.ts. Forecast method
+ * numbers (band level, thresholds, outlook year) are always facts, never
+ * typed here. Decisions and glossary entries render as plain text, so they
+ * carry no markup.
  */
 
 /** Locked: decided and shipped. Pending: decision not made yet. Open: known, not decided. */
@@ -35,6 +40,14 @@ export type SectionContent = {
   keywords: string[];
   /** Two or three sentences, always visible. */
   answer: string[];
+  /**
+   * Shown in place of `answer` when the release has no forecasts
+   * (meta.projections.enabled is false). Needed by a section whose answer
+   * quotes a forecast fact; it must quote none itself. In the detail, a
+   * paragraph that quotes an empty fact is left out, so each block keeps at
+   * least one paragraph that quotes no forecast fact.
+   */
+  answerWhenOff?: string[];
   /** Behind "The detail". Each block is a subsection in the rail. */
   detail: DetailBlock[];
   dashboardLink?: DashboardLink;

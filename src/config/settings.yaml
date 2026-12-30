@@ -289,14 +289,11 @@ runtime:
   # If true: upload backend artifacts to Azure Blob.
   upload_azure: true
 
-  # PR B forecast engine (World Bank raw series intervals). Default off.
-  # When true, orchestrator emits §8 rows before publish; publish uploads
-  # projections.json then meta.json last (atomic readiness).
-  run_forecasts: false
-  forecast_horizon_years: 5
-  # Gate thresholds live in src.projections.quality_gates (assess_series);
-  # do not use a local min_observations stand-in.
-  # forecast_min_observations: 5  # removed, use PR A MIN_OBSERVATIONS=8
+  # Indicator outlooks (forecast stage, docs/spec-forecasting.md). When true
+  # the stage runs after scoring and publish uploads projections.json before
+  # meta.json. A failure inside the stage publishes the historical files with
+  # meta.projections.enabled false. Method settings: the forecast block below.
+  run_forecasts: true
 
   # Copy every fetched raw file into paths.data_store/<run_id>/ with an
   # inventory, right after fetch. Env override PIPELINE_ARCHIVE_RAW.
@@ -368,3 +365,31 @@ publish:
   # meta.json, countries.json, and timeseries.json under this versioned prefix.
   dashboard_container_name: "dashboard-public"
   dashboard_prefix: "v1/"
+
+# Indicator outlooks (docs/spec-forecasting.md, docs/data-contract.md section 8).
+# Every number the About page shows about the method is read from here via
+# meta.projections. Eligibility gates stay in src/projections/quality_gates.py.
+forecast:
+  # Outlook year = last year in meta.years + horizon_years.
+  horizon_years: 3
+  # A series whose last observation is more than max_horizon years before the
+  # outlook year is unavailable.
+  max_horizon: 4
+  model: arima_1_1_0
+  # Nominal coverage of the published band.
+  band_level: 0.80
+  # Per-indicator calibration factor when the indicator has at least this many
+  # backtest checks at a horizon; otherwise the factor pooled across indicators.
+  calibration_min_checks: 50
+  # Observations held out at the end of each series for the backtest.
+  backtest_holdout: 4
+  # Score points that separate a move from steady.
+  material_change: 2
+  draws: 2000
+  seed: 20261214
+  # A label other than Uncertain needs this chance.
+  likely_threshold: 0.66
+  # Publish test: held-out hit rate within band_level +/- hit_rate_tolerance,
+  # and mean absolute error no more than this much worse than "no change".
+  hit_rate_tolerance: 0.05
+  max_error_vs_no_change: 0.10

@@ -28,7 +28,7 @@ def upload_payloads_then_meta(
     upload: UploadFn,
     *,
     prefix: str,
-    payload_files: Sequence[tuple[str, bytes]],
+    payload_files: Sequence[tuple],
     meta_name: str,
     meta_bytes: bytes,
     payload_content_settings: Any = None,
@@ -45,6 +45,8 @@ def upload_payloads_then_meta(
     payload_files:
         Ordered ``(filename, bytes)`` pairs **excluding** meta. Typical order:
         ``countries.json``, ``timeseries.json``, optional ``projections.json``.
+        A ``(filename, bytes, content_settings)`` triple overrides
+        ``payload_content_settings`` for that file (projections.json is gzip).
     meta_name / meta_bytes:
         Readiness marker written only after every payload succeeds.
 
@@ -54,9 +56,11 @@ def upload_payloads_then_meta(
         Full blob names written, in order (payloads then meta).
     """
     written: list[str] = []
-    for name, data in payload_files:
+    for entry in payload_files:
+        name, data = entry[0], entry[1]
+        settings = entry[2] if len(entry) > 2 else payload_content_settings
         blob_name = prefix + name
-        upload(blob_name, data, payload_content_settings)
+        upload(blob_name, data, settings)
         written.append(blob_name)
 
     meta_blob = prefix + meta_name

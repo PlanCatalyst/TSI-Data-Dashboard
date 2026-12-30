@@ -156,13 +156,6 @@
 .wiki-nowrap { white-space: nowrap; }
 .wiki-axis { display: flex; justify-content: space-between; color: var(--n-600); }
 
-.wiki-field { display: grid; gap: var(--sp-1); min-width: 0; }
-.wiki-field--grow { flex: 1 1 220px; }
-.wiki-field select {
-  min-height: 36px; padding: 0 var(--sp-2); border: var(--rule-strong); border-radius: var(--radius);
-  background: var(--n-0); color: var(--n-900); font: var(--t-body); max-width: 100%;
-}
-.wiki-field input[type="range"] { width: 100%; accent-color: var(--pc-blue); min-height: 28px; }
 .wiki-curve-controls { display: flex; flex-wrap: wrap; gap: var(--sp-4); align-items: end; }
 
 /* Tables */
@@ -302,6 +295,29 @@
 }
 .wiki-gate-n { color: var(--n-600); }
 .wiki-gate--out { background: var(--pc-blue-tint); border-left-color: var(--pc-blue); }
+
+/* Forecasting: explainer chart, chance bar and label scale. The band uses the
+   blue tint and the median the brand blue, as on the country panel; the steady
+   strip and the chance bar use the outlook tokens so they match the chips. */
+.wiki-fc-band { fill: var(--pc-blue-tint); }
+.wiki-fc-steady { fill: var(--o-steady-tint); }
+.wiki-fc-history { fill: none; stroke: var(--n-900); stroke-width: 2; }
+.wiki-fc-median { fill: none; stroke: var(--pc-blue); stroke-width: 2; stroke-dasharray: 5 4; }
+.wiki-fc-pbar { display: flex; gap: 2px; height: 14px; background: var(--n-100); }
+.wiki-fc-pbar span { display: block; height: 100%; flex-basis: 0; }
+.wiki-fc-pbar-worse { background: var(--o-worse); }
+.wiki-fc-pbar-steady { background: var(--o-steady); }
+.wiki-fc-pbar-better { background: var(--o-better); }
+.wiki-fc-scale { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.wiki-fc-scale li {
+  display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: var(--sp-3); align-items: baseline;
+  padding: var(--sp-2) 0; border-top: var(--rule); font: var(--t-body); color: var(--n-800);
+}
+.wiki-fc-scale li:last-child { border-bottom: var(--rule); }
+.wiki-fc-scale .chip { justify-self: start; }
+@media (max-width: 480px) {
+  .wiki-fc-scale li { grid-template-columns: minmax(0, 1fr); gap: var(--sp-1); }
+}
 
 /* Audit */
 .wiki-audit-head { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); align-items: end; }

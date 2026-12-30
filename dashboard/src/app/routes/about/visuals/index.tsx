@@ -45,6 +45,10 @@ export const VISUALS: Record<string, Entry> = {
     Component: lazy(() => import("./MissingData").then((m) => ({ default: m.MissingData }))),
     minHeight: 900,
   },
+  forecasting: {
+    Component: lazy(() => import("./Forecasting").then((m) => ({ default: m.Forecasting }))),
+    minHeight: 1100,
+  },
   sources: {
     Component: lazy(() => import("./SourceCards").then((m) => ({ default: m.SourceCards }))),
     minHeight: 420,

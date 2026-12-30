@@ -1,9 +1,9 @@
 """Per iso3 × indicator series quality gates for forecasting eligibility.
 
 A series that fails any gate must not emit a numeric forecast. Downstream
-publishers emit an ``unavailable`` row instead, with ``unavailable_reason`` set
-to one of the machine-readable codes below. Frontend UX copy is always the
-shared string ``UX_UNAVAILABLE_COPY`` (see ``docs/data-contract.md``).
+publishers emit an ``unavailable`` record instead. The machine-readable codes
+below go to the pipeline log and the private archive only (contract section 8).
+Frontend UX copy is always the shared string ``UX_UNAVAILABLE_COPY``.
 """
 
 from __future__ import annotations
@@ -19,6 +19,10 @@ REASON_INSUFFICIENT_SPAN = "insufficient_span"
 REASON_STALE_SERIES = "stale_series"
 REASON_TOO_SPARSE = "too_sparse"
 REASON_NO_SIGNAL = "no_signal"
+# Set by the forecast engine, not by assess_series: the horizon to the outlook
+# year exceeds forecast.max_horizon, or the model fit or forecast is not finite.
+REASON_BEYOND_MAX_HORIZON = "beyond_max_horizon"
+REASON_UNSTABLE_FIT = "unstable_fit"
 
 GATE_REASONS: frozenset[str] = frozenset(
     {
@@ -27,6 +31,8 @@ GATE_REASONS: frozenset[str] = frozenset(
         REASON_STALE_SERIES,
         REASON_TOO_SPARSE,
         REASON_NO_SIGNAL,
+        REASON_BEYOND_MAX_HORIZON,
+        REASON_UNSTABLE_FIT,
     }
 )
 
