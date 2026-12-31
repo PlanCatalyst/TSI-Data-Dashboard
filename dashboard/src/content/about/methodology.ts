@@ -6,8 +6,7 @@
  * formulas are read from the scoring code, not from the indicator catalogue,
  * because the 2026-10-15 audit found the two disagree in places (named in
  * section 4). Labels, pillars and sources come from meta.json at runtime so
- * they cannot drift; only the labels listed in LABEL_OVERRIDES are corrected
- * here.
+ * they cannot drift.
  */
 
 export type FamilyId = "ratio" | "gap" | "relative" | "goal" | "index" | "bands";
@@ -113,15 +112,6 @@ export const METHODOLOGY: MethodologyRow[] = [
   { key: "mspi_debt", family: "index", unit: "Index, 0 to 100", benchmark: null, benchmarkText: "None, value is the score. One of four equally weighted inputs to mspi; excluded from pillar aggregation.", slider: { min: 0, max: 100, step: 1, start: 50 } },
   { key: "mspi_conc", family: "index", unit: "Index, 0 to 100", benchmark: null, benchmarkText: "None, value is the score. One of four equally weighted inputs to mspi; excluded from pillar aggregation.", slider: { min: 0, max: 100, step: 1, start: 50 } },
 ];
-
-/**
- * Labels corrected for this page only. The indicator catalogue has the wrong
- * wording for these; fixing it at the source is tracked in TASKS.md. Remove an
- * entry once meta.json carries the right label.
- */
-export const LABEL_OVERRIDES: Record<string, string> = {
-  sanit: "Proportion of population using safely managed sanitation services",
-};
 
 export function methodologyFor(key: string): MethodologyRow | undefined {
   return METHODOLOGY.find((m) => m.key === key);

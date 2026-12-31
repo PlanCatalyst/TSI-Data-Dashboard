@@ -25,6 +25,8 @@ export const WHY_LINKS = {
   topScoreIndex: "family-index",
   /** How was this forecast made? */
   forecastMethod: ABOUT_FORECASTING_ANCHOR,
+  /** Why is this forecast High, Medium or Low confidence? */
+  forecastConfidence: "forecast-confidence",
   /** Which test did this indicator fail? */
   forecastTest: "forecast-test",
   /** Why is there no overall score? */

@@ -269,7 +269,7 @@ export const DECISIONS: Decision[] = [
     id: "forecast-publish-test",
     title: "Each indicator passes a test before its forecasts are published",
     consideration: "Forecasts are more accurate for some indicators than for others. One accuracy figure for all indicators hides the weak ones.",
-    decision: "An indicator is published only when two tests pass on countries the calibration was not fitted on. Its band held the later value within 5 points of the stated level, and its average error is no more than 10% larger than the error of a forecast of no change. An indicator that fails is held back. Every country shows \"Not forecast\" for it.",
+    decision: "An indicator is published only when three tests pass. On countries the calibration was not fitted on, its band held the later value within 5 points of the stated level, and its average error is no more than 10% larger than the error of a forecast of no change. For at least half of its countries, the range at the outlook year is no narrower than in any earlier forecast year. An indicator that fails is held back. Every country shows \"Not forecast\" for it.",
     why: "A reader can rely on an outlook only if its own indicator was tested. The forecasting section lists each indicator's result, so a held back indicator is visible and the reason is stated.",
     date: "2026-11-27",
     status: "locked",

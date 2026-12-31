@@ -196,11 +196,6 @@ try {
     if (!familyIds.has(r.family)) fail(`methodology ${r.key}: unknown family ${r.family}`);
     if (r.slider.min >= r.slider.max || r.slider.start < r.slider.min || r.slider.start > r.slider.max) fail(`methodology ${r.key}: bad slider range`);
   }
-  for (const k of Object.keys(meth.LABEL_OVERRIDES)) {
-    const live = meta.indicators.find((i) => i.key === k);
-    if (!live) fail(`label override ${k}: not in meta.json`);
-    else if (live.label === meth.LABEL_OVERRIDES[k]) fail(`label override ${k}: meta.json already has this label, remove the override`);
-  }
   for (const i of meta.indicators) if (!(i.source in src.META_SOURCE_TO_ID)) fail(`source "${i.source}" (indicator ${i.key}) has no entry in META_SOURCE_TO_ID`);
 
   // ── sources cover every indicator exactly once ───────────────────────────

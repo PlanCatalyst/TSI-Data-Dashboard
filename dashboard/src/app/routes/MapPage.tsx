@@ -16,7 +16,9 @@ import {
   defaultOutlookIndicator,
   getOutlook,
   forecastIndicators,
+  legendConfidenceCounts,
   outlookClass,
+  outlookConfidence,
   outlookLegendCounts,
   outlooksAvailable,
 } from "../../data/contract/projections";
@@ -82,7 +84,10 @@ export function MapPage() {
   const getFill = useMemo(
     () =>
       inOutlook
-        ? (c: CountryPayload, hatchUrl: string) => outlookFill(outlookClass(recordFor(c.iso3)), hatchUrl)
+        ? (c: CountryPayload, hatchUrl: string) => {
+            const record = recordFor(c.iso3);
+            return outlookFill(outlookClass(record), hatchUrl, outlookConfidence(record));
+          }
         : undefined,
     [inOutlook, recordFor],
   );
@@ -95,6 +100,7 @@ export function MapPage() {
               record={recordFor(c.iso3)}
               loaded={ready}
               bandLevel={meta?.projections.bandLevel ?? null}
+              rules={meta?.projections.confidence}
             />
           )
         : undefined,
@@ -103,6 +109,11 @@ export function MapPage() {
 
   const counts = useMemo(
     () => outlookLegendCounts(data, indicatorKey ?? "", drawnIso3),
+    [data, indicatorKey, drawnIso3],
+  );
+
+  const levels = useMemo(
+    () => legendConfidenceCounts(data, indicatorKey ?? "", drawnIso3),
     [data, indicatorKey, drawnIso3],
   );
 
@@ -188,6 +199,7 @@ export function MapPage() {
               indicator={indicator}
               state={outlooks.state}
               counts={counts}
+              levels={levels}
               onRetry={outlooks.request}
             />
           ) : (

@@ -2,6 +2,7 @@
 // (held-back indicators would be a row of "Not forecast"), one column per
 // selected country, each cell an outlook chip. Scrolls sideways inside its own
 // container so the page never does.
+import { ConfidenceTag } from "../scores/ConfidenceTag";
 import { OutlookChip } from "../scores/OutlookChip";
 import { COUNTRY_PALETTE } from "../scores/series-color";
 import { DISABLED_COPY, forecastIndicators, getOutlook } from "../../data/contract/projections";
@@ -55,11 +56,15 @@ export function OutlookCompareTable({ meta, countries }: { meta: MetaPayload; co
                 ...g.items.map((ind) => (
                   <tr key={ind.key}>
                     <th scope="row">{ind.label}</th>
-                    {countries.map((c) => (
-                      <td key={c.iso3}>
-                        <OutlookChip record={getOutlook(data, c.iso3, ind.key)} />
-                      </td>
-                    ))}
+                    {countries.map((c) => {
+                      const record = getOutlook(data, c.iso3, ind.key);
+                      return (
+                        <td key={c.iso3}>
+                          <OutlookChip record={record} />
+                          <ConfidenceTag record={record} rules={meta.projections.confidence} />
+                        </td>
+                      );
+                    })}
                   </tr>
                 )),
               ])}

@@ -93,6 +93,13 @@ export const GLOSSARY: GlossaryEntry[] = [
     section: "forecast-labels",
   },
   {
+    id: "confidence",
+    term: "Confidence",
+    definition:
+      "How much an outlook label can be relied on: High, Medium or Low. It depends on the chance of the label, the width of the range, the indicator's error in tests on past years and recent changes in the score.",
+    section: "forecast-confidence",
+  },
+  {
     id: "outlook-year",
     term: "Outlook year",
     definition:

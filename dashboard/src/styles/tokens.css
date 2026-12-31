@@ -67,13 +67,19 @@
      Uncertain and No forecast. Lightness also differs, so the classes
      separate in greyscale and for colour-blind readers: worse is darkest
      (luminance 0.09), then better (0.18), then steady (0.50), then no
-     forecast (0.86). Every pair of these is at least 1.6:1. Worse is darkest
-     to match the map, where darker means more need. Uncertain is a hatch of
+     forecast (0.86). Every pair of these four is at least 1.6:1. Worse is
+     darkest to match the map, where darker means more need. On the map the
+     full colour means High confidence; -medium and -low are lighter shades of
+     the same hue, at least 1.2:1 a step. Shades of two hues can be equally
+     light, so the legend, tooltip and table also give the level in words. Uncertain is a hatch of
      --o-hatch over --o-null, told apart by its stripes. Label text always
      sits beside the colour. */
   --o-better: #0079C1;  --o-better-tint: #E6F3FB;
   --o-steady: #F0B040;  --o-steady-tint: #FDF3DF;
   --o-worse:  #A61B1B;  --o-worse-tint:  #FBE6E4;
+  --o-better-medium: #3590CE;  --o-better-low: #70B7E8;
+  --o-steady-medium: #F6C974;  --o-steady-low: #FCE2AC;
+  --o-worse-medium:  #CB5A52;  --o-worse-low:  #E59C94;
   --o-hatch:  #A9B3BD;
   --o-null:   var(--map-null);
 

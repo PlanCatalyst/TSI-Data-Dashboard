@@ -118,6 +118,7 @@ export function MapDetailPanel({
         outlookYear: meta.projections.outlookYear ?? null,
         bandLevel: meta.projections.bandLevel ?? null,
         materialChange: meta.projections.materialChange ?? null,
+        confidence: meta.projections.confidence ?? null,
       };
     }
     return out;

@@ -282,6 +282,7 @@ export function ExplorePage() {
                         <OutlookCells
                           status={surface.status}
                           record={outlookRecord(c.iso3)}
+                          rules={meta.projections.confidence}
                           changeTitle={`Forecast change in score, ${outlookYears ?? "to the outlook year"}`}
                         />
                       )}

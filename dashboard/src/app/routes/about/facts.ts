@@ -1,4 +1,4 @@
-import type { MetaPayload } from "../../../data/contract/types";
+import type { MetaConfidence, MetaPayload, OutlookConfidence } from "../../../data/contract/types";
 
 /**
  * Live facts that content strings quote as {name} (see content/about/types.ts).
@@ -28,6 +28,16 @@ export const FORECAST_FACT_KEYS = [
   "modelName",
   "forecastPublished",
   "forecastIndicators",
+  // Empty for a release before schemaVersion 1.3.0, which has no confidence levels.
+  "confidenceMinChance",
+  "confidenceSteadyChance",
+  "confidenceMinGain",
+  "confidenceMaxRange",
+  "confidenceRecentYears",
+  "confidenceYearsBefore",
+  "confidenceHighShare",
+  "confidenceMediumShare",
+  "confidenceLowShare",
 ] as const;
 
 export type ForecastFactKey = (typeof FORECAST_FACT_KEYS)[number];
@@ -97,7 +107,7 @@ export function percent(share: number): string {
   return `${Math.round(share * 100)}%`;
 }
 
-function count(n: number, one: string, many: string): string {
+export function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
@@ -105,6 +115,31 @@ function count(n: number, one: string, many: string): string {
 export function modelName(id: string): string {
   const m = /^arima_(\d+)_(\d+)_(\d+)$/.exec(id);
   return m ? `ARIMA(${m[1]},${m[2]},${m[3]})` : id;
+}
+
+/** [3, 6, 9] to "3, 6 and 9 years". */
+function yearList(years: number[]): string {
+  if (years.length === 0) return "";
+  const rest = years.slice(0, -1).join(", ");
+  return `${rest ? `${rest} and ` : ""}${count(years[years.length - 1], "year", "years")}`;
+}
+
+function confidenceFacts(c: MetaConfidence | null | undefined) {
+  const share = (level: OutlookConfidence) => {
+    const value = c?.cameTrue.all[level].share;
+    return value == null ? "" : percent(value);
+  };
+  return {
+    confidenceMinChance: c ? percent(c.minChance) : "",
+    confidenceSteadyChance: c ? percent(c.steadyHighChance) : "",
+    confidenceMinGain: c ? percent(c.minGainVsNoChange) : "",
+    confidenceMaxRange: c ? count(c.maxRange, "point", "points") : "",
+    confidenceRecentYears: c ? count(c.recentYears, "year", "years") : "",
+    confidenceYearsBefore: c ? yearList(c.cameTrue.yearsBefore) : "",
+    confidenceHighShare: share("high"),
+    confidenceMediumShare: share("medium"),
+    confidenceLowShare: share("low"),
+  };
 }
 
 export function forecastFacts(meta: MetaPayload | null | undefined): Record<ForecastFactKey, string> {
@@ -125,6 +160,7 @@ export function forecastFacts(meta: MetaPayload | null | undefined): Record<Fore
     modelName: modelName(s.model),
     forecastPublished: String(entries.filter((e) => e.status === "forecast").length),
     forecastIndicators: String(entries.length),
+    ...confidenceFacts(meta?.projections.confidence),
   };
 }
 

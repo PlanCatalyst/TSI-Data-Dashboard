@@ -246,6 +246,12 @@
 .legend .row i { width: 14px; height: 14px; display: block; border: 1px solid rgba(22, 32, 42, 0.15); }
 .legend .row .small { font-variant-numeric: tabular-nums; }
 .legend-ramp { display: grid; gap: var(--sp-1); }
+/* Outlook legend with confidence levels: one row per direction, one swatch and count per level. */
+.legend-matrix { border-collapse: collapse; width: 100%; font: var(--t-small); color: var(--n-800); }
+.legend-matrix th { padding: 0 0 var(--sp-1); font-weight: 400; text-align: left; }
+.legend-matrix thead th { color: var(--n-600); }
+.legend-matrix td { padding: 0 0 var(--sp-1); color: var(--n-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.legend-matrix td i { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: var(--sp-1); border: 1px solid rgba(22, 32, 42, 0.15); }
 .legend p { margin: 0; max-width: 24ch; }
 .legend-note { border-top: var(--rule); padding-top: var(--sp-2); }
 .map-legend { position: absolute; inset: auto auto var(--sp-4) var(--sp-4); z-index: var(--z-overlay); }
@@ -343,6 +349,11 @@
 .badge--scored     { color: var(--status-scored);     border-color: currentColor; }
 .badge--incomplete { color: var(--status-incomplete); border-color: currentColor; }
 .badge--outscope   { color: var(--status-outscope); }
+/* Confidence tag: how much an outlook label can be relied on, in words, with
+   the first check it missed beside it. Neutral, so the outlook keeps the colour. */
+.badge--conf { height: 18px; padding: 0 var(--sp-1); font: var(--t-small); letter-spacing: 0; text-transform: none; color: var(--n-800); }
+.conf { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-1); }
+.conf__why { font: var(--t-small); color: var(--n-600); }
 
 /* Section header */
 .sec { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); padding-bottom: var(--sp-2); border-bottom: var(--rule); }
@@ -553,6 +564,7 @@
 .info-pop-rows > div { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-1) 0; border-top: var(--rule); }
 .info-pop-rows dt { color: var(--n-600); }
 .info-pop-rows dd { margin: 0; font-weight: 600; color: var(--n-900); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.info-pop-reasons { margin: 0; padding-left: var(--sp-4); display: grid; gap: var(--sp-1); }
 .info-pop-meta { color: var(--n-600); }
 @keyframes info-pop-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .info-pop { animation: none; } }
@@ -619,10 +631,13 @@
 .map-legend--outlook { width: 240px; min-height: 11rem; align-content: start; }
 .map-legend--outlook .state { padding: var(--sp-2) 0; gap: var(--sp-2); }
 .map-legend--outlook .state .h2 { font: var(--t-small); font-weight: 600; }
+.map-legend--outlook .legend-direction { max-width: none; }
 .map-outlook-table { padding: var(--sp-4); background: var(--n-0); border-top: var(--rule); }
 /* Country panel: the forecast tag under the latest score. The slot is reserved
    while outlooks load. Tighter than the table chip so "Worsening" fits the column. */
 .ind-outlook { display: grid; justify-items: start; gap: 2px; margin-top: var(--sp-3); min-height: 42px; font: var(--t-small); color: var(--n-600); }
+/* The confidence tag has its own row under the chart; the height is reserved while outlooks load. */
+.ind-conf { grid-column: 1 / -1; min-height: 18px; }
 .ind-outlook .chip { gap: var(--sp-1); padding: 0 var(--sp-1); letter-spacing: 0.02em; }
 /* On a narrow map the indicator dropdown directly above names the indicator,
    so the legend drops its title and keeps the Scores legend's height. */
@@ -641,6 +656,7 @@
 /* Explore table columns */
 .ind-table th.outlook-off { color: var(--n-400); font-weight: 600; white-space: normal; cursor: not-allowed; }
 .outlook-off-note { display: block; font: var(--t-small); text-transform: none; letter-spacing: 0; color: var(--n-600); }
+.ind-table td .conf, .outlook-table td .conf { margin-top: var(--sp-1); }
 .outlook-change { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .outlook-none { color: var(--n-600); }
 .outlook-cell-loading { display: block; width: 88px; height: 20px; background: var(--n-100); position: relative; overflow: hidden; }

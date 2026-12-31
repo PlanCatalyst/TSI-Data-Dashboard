@@ -4,11 +4,14 @@ import type { ReactNode } from "react";
 import { WHY_LINKS } from "../../content/about/links";
 import { topScoreNote } from "../../content/data-notes";
 import {
+  CONFIDENCE_TEXT,
   HELD_BACK_COPY,
   UX_UNAVAILABLE_COPY,
   bandPercent,
+  confidenceReasons,
   formatChance,
   outlookBandPoints,
+  outlookConfidence,
   outlookSentence,
 } from "../../data/contract/projections";
 import { trendDelta } from "../../data/contract/selectors";
@@ -37,6 +40,8 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
   const end = band[band.length - 1];
   const sentence = outlookSentence(record, outlook?.materialChange ?? null);
   const pct = bandPercent(outlook?.bandLevel);
+  const level = outlook?.confidence ? outlookConfidence(record) : null;
+  const reasons = confidenceReasons(record, outlook?.confidence);
 
   const firstIdx = series.findIndex((v) => v != null);
   const latestIdx = series.reduce<number>((at, v, i) => (v != null ? i : at), -1);
@@ -56,6 +61,8 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
       ["Chance of a lower score", formatChance(record.p.worse)],
     );
   }
+
+  if (level) rows.push(["Confidence", CONFIDENCE_TEXT[level]]);
 
   const lastYear = years[years.length - 1];
   const allYears = years.slice(Math.max(0, firstIdx));
@@ -80,6 +87,14 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
           ))}
         </dl>
       )}
+      {reasons.length > 0 && (
+        <ul className="info-pop-reasons">
+          {reasons.map((r) => (
+            <li key={r.id}>{r.sentence}</li>
+          ))}
+        </ul>
+      )}
+      {level && <WhyLink to={WHY_LINKS.forecastConfidence} label="How we rate confidence" />}
       {end && (
         <IndicatorChart
           label={`${indicator.label}: all years`}

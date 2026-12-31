@@ -189,8 +189,11 @@ describe("Confidence in the tables", () => {
   it("Compare shows the level and first reason in each cell", async () => {
     stubFetch("ok", makeConfidenceProjections());
     renderWithOutlooks(<ComparePage />, makeConfidenceMeta());
+    fireEvent.change(screen.getByPlaceholderText("Search and add country…"), { target: { value: "UGA" } });
+    fireEvent.mouseDown(document.querySelector(".cmp-dd-item")!);
     const table = await screen.findByRole("table", { name: /Indicator outlook/ });
-    const u5mr = within(table).getByRole("rowheader", { name: "Under-five mortality rate" }).closest("tr") as HTMLElement;
-    expect(within(u5mr).getAllByText(/^(High|Medium|Low) confidence$/).length).toBeGreaterThan(0);
+    const row = within(table).getByRole("rowheader", { name: "Under-five mortality rate" }).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Low confidence")).toBeInTheDocument();
+    expect(within(row).getByText("chance below 80%")).toBeInTheDocument();
   });
 });

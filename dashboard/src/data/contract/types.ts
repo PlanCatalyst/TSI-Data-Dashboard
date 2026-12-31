@@ -79,6 +79,10 @@ export type TimeseriesPayload = Record<string, Record<string, Array<number | nul
 /** docs/data-contract.md section 8: one outlook record per iso3 x indicator. */
 export type OutlookStatus = "forecast" | "unavailable" | "held_back";
 export type OutlookLabel = "improving" | "steady" | "worsening" | "uncertain";
+/** How much an Improving, Steady or Worsening label can be relied on. */
+export type OutlookConfidence = "high" | "medium" | "low";
+/** A check that keeps a forecast from "high". */
+export type ConfidenceReason = "low_chance" | "small_gain" | "wide_range" | "recent_jump";
 export type OutlookChances = { better: number; steady: number; worse: number };
 
 export type OutlookRecord = {
@@ -93,6 +97,10 @@ export type OutlookRecord = {
   hi: number[] | null;
   p: OutlookChances | null;
   outlook: OutlookLabel | null;
+  /** Added in schemaVersion 1.3.0. null without a forecast and for "uncertain". */
+  confidence?: OutlookConfidence | null;
+  /** Checks missed, in the contract's order; [] when confidence is "high". */
+  confidenceReasons?: ConfidenceReason[] | null;
 };
 
 export type ProjectionsPayload = {
@@ -106,8 +114,28 @@ export type IndicatorForecastStatus = {
   hitRate: number | null;
   errorVsNoChange: number | null;
   checks: number;
-  failedTest: "hit_rate" | "error_vs_no_change" | "insufficient_checks" | null;
+  failedTest: "hit_rate" | "error_vs_no_change" | "range_narrows" | "insufficient_checks" | null;
   trackRecord: { hitRate: number; checks: number; previousRunId: string } | null;
+};
+
+/** How often the labels of each level were right in tests on past years. */
+export type ConfidenceResults = Record<OutlookConfidence, { share: number | null; checks: number }>;
+
+/** meta.projections.confidence, added in schemaVersion 1.3.0. */
+export type MetaConfidence = {
+  minChance: number;
+  steadyHighChance: number;
+  minGainVsNoChange: number;
+  /** Score points. */
+  maxRange: number;
+  recentYears: number;
+  cameTrue: {
+    yearsBefore: number[];
+    all: ConfidenceResults;
+    /** Improving and Worsening. */
+    direction: ConfidenceResults;
+    steady: ConfidenceResults;
+  };
 };
 
 /**
@@ -129,6 +157,7 @@ export type MetaProjections = {
   maxErrorVsNoChange?: number | null;
   model?: string | null;
   calibratedRunId?: string | null;
+  confidence?: MetaConfidence | null;
   indicators?: Record<string, IndicatorForecastStatus>;
 };
 

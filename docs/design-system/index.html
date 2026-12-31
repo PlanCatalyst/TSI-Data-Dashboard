@@ -99,13 +99,19 @@
      Uncertain and No forecast. Lightness also differs, so the classes
      separate in greyscale and for colour-blind readers: worse is darkest
      (luminance 0.09), then better (0.18), then steady (0.50), then no
-     forecast (0.86). Every pair of these is at least 1.6:1. Worse is darkest
-     to match the map, where darker means more need. Uncertain is a hatch of
+     forecast (0.86). Every pair of these four is at least 1.6:1. Worse is
+     darkest to match the map, where darker means more need. On the map the
+     full colour means High confidence; -medium and -low are lighter shades of
+     the same hue, at least 1.2:1 a step. Shades of two hues can be equally
+     light, so the legend, tooltip and table also give the level in words. Uncertain is a hatch of
      --o-hatch over --o-null, told apart by its stripes. Label text always
      sits beside the colour. */
   --o-better: #0079C1;  --o-better-tint: #E6F3FB;
   --o-steady: #F0B040;  --o-steady-tint: #FDF3DF;
   --o-worse:  #A61B1B;  --o-worse-tint:  #FBE6E4;
+  --o-better-medium: #3590CE;  --o-better-low: #70B7E8;
+  --o-steady-medium: #F6C974;  --o-steady-low: #FCE2AC;
+  --o-worse-medium:  #CB5A52;  --o-worse-low:  #E59C94;
   --o-hatch:  #A9B3BD;
   --o-null:   var(--map-null);
 
@@ -283,6 +289,11 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .badge--scored     { color: var(--status-scored);     border-color: currentColor; }
 .badge--incomplete { color: var(--status-incomplete); border-color: currentColor; }
 .badge--outscope   { color: var(--status-outscope); }
+/* Confidence tag: how much an outlook label can be relied on, in words, with
+   the first check it missed beside it. Neutral, so the outlook keeps the colour. */
+.badge--conf { height: 18px; padding: 0 var(--sp-1); font: var(--t-small); letter-spacing: 0; text-transform: none; color: var(--n-800); }
+.conf { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-1); }
+.conf__why { font: var(--t-small); color: var(--n-600); }
 
 /* ---- Nav ---- */
 .nav { display: flex; gap: var(--sp-1); border-bottom: var(--rule); }
@@ -415,6 +426,12 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .legend { background: rgba(255,255,255,0.94); border: var(--rule); padding: var(--sp-3); display: grid; gap: var(--sp-2); width: max-content; max-width: 100%; }
 .legend .row { display: grid; grid-template-columns: 14px 1fr; gap: var(--sp-2); align-items: center; font: var(--t-small); color: var(--n-800); }
 .legend .row i { width: 14px; height: 14px; display: block; border: 1px solid rgba(22,32,42,0.15); }
+/* Outlook legend with confidence levels: one row per direction, one swatch and count per level. */
+.legend-matrix { border-collapse: collapse; width: 100%; font: var(--t-small); color: var(--n-800); }
+.legend-matrix th { padding: 0 0 var(--sp-1); font-weight: 400; text-align: left; }
+.legend-matrix thead th { color: var(--n-600); }
+.legend-matrix td { padding: 0 0 var(--sp-1); color: var(--n-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.legend-matrix td i { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: var(--sp-1); border: 1px solid rgba(22, 32, 42, 0.15); }
 /* IMPL: anchor inside .map-area-wrap with inset: auto auto 16px 16px;
    never an inline minWidth. On md and below it collapses to a
    single-line ramp under the map. */
@@ -709,6 +726,12 @@ svg:has(.is-selected) .country:not(.is-selected) { opacity: 0.2; }
         <span class="chip chip--none">Not forecast</span>
       </div>
       <p class="ds-note"><b>Outlook chip.</b> Label first, then the chance of that outcome. Uncertain shows the leading outcome with its chance. Not forecast covers held back indicators and series without a forecast. Built by <code>components/scores/OutlookChip</code>; do not build another.</p>
+      <div class="ds-row">
+        <span class="conf"><span class="badge badge--conf">High confidence</span></span>
+        <span class="conf"><span class="badge badge--conf">Medium confidence</span> <span class="conf__why">range over 10 points</span></span>
+        <span class="conf"><span class="badge badge--conf">Low confidence</span> <span class="conf__why">chance below 80%</span></span>
+      </div>
+      <p class="ds-note"><b>Confidence tag.</b> How much an Improving, Steady or Worsening label can be relied on. It sits under the outlook chip, never alone, and gives the first check the forecast missed. Every reason is in the indicator details. Uncertain and Not forecast have no tag. Built by <code>components/scores/ConfidenceTag</code>.</p>
     </div>
 
     <div class="spec"><span class="label">Nav · underline, no pills</span>
@@ -743,6 +766,24 @@ svg:has(.is-selected) .country:not(.is-selected) { opacity: 0.2; }
           <div class="row"><i style="background:var(--map-6)"></i>Severe · 0 to 24</div>
           <div class="row"><i style="background:var(--map-null)"></i>No overall score</div>
         </div>
+      </div>
+      <div class="spec"><span class="label">Legend · outlook with confidence levels</span>
+        <div class="legend" style="width:240px">
+          <span class="eyebrow">Under-five mortality rate</span>
+          <span class="small">Forecast change in score, 2024 to 2027</span>
+          <table class="legend-matrix">
+            <thead><tr><th scope="col">Confidence</th><th scope="col">High</th><th scope="col">Medium</th><th scope="col">Low</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Improving</th><td><i style="background:var(--o-better)"></i>12</td><td><i style="background:var(--o-better-medium)"></i>7</td><td><i style="background:var(--o-better-low)"></i>3</td></tr>
+              <tr><th scope="row">Steady</th><td><i style="background:var(--o-steady)"></i>96</td><td><i style="background:var(--o-steady-medium)"></i>18</td><td><i style="background:var(--o-steady-low)"></i>9</td></tr>
+              <tr><th scope="row">Worsening</th><td><i style="background:var(--o-worse)"></i>5</td><td><i style="background:var(--o-worse-medium)"></i>4</td><td><i style="background:var(--o-worse-low)"></i>2</td></tr>
+            </tbody>
+          </table>
+          <div class="row"><i class="outlook-hatch"></i>Uncertain</div>
+          <div class="row"><i style="background:var(--o-null)"></i>No forecast</div>
+          <span class="small">Lower is better. Worsening means the rate is forecast to rise.</span>
+        </div>
+        <p class="ds-note">Hue is the direction and lightness is the confidence. The last line appears only for an indicator where a lower number is better.</p>
       </div>
       <div class="spec"><span class="label">Tooltip</span>
         <div class="tip"><b>Brazil</b><span class="v">Overall 64.2 · Moderate need</span><span class="v" style="color:var(--n-400)">5 of 7 pillars scored · 2024</span></div>

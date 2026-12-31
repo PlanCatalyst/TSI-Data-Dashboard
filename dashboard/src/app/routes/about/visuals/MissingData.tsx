@@ -2,12 +2,11 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { GATES } from "../../../../content/about/s09-missing-data";
-import { LABEL_OVERRIDES } from "../../../../content/about/methodology";
 import { seriesColor } from "../../../../components/scores/series-color";
 import { ABOUT_FORECASTING_ANCHOR, DISABLED_COPY, UX_UNAVAILABLE_COPY } from "../../../../data/contract/projections";
 import { useDashboardData } from "../../../../state/dashboard-context";
 import { ShowAsTable } from "../ShowAsTable";
-import { cssVars, getCoverage, shortLabel } from "./data";
+import { cssVars, getCoverage, indicatorLabel, shortLabel } from "./data";
 
 /** Five gates a series must pass to be forecast. The method itself is in "How we forecast". */
 function GateFunnel({ enabled }: { enabled: boolean }) {
@@ -70,7 +69,7 @@ function CoverageHeatmap() {
                 <div key={ind.key} className="wiki-heat-row">
                   <div className="wiki-heat-label small">
                     <span className="wiki-tree-stripe" style={{ background: seriesColor(p.key) }} aria-hidden="true" />
-                    {shortLabel(LABEL_OVERRIDES[ind.key] ?? ind.label, 40)}
+                    {shortLabel(ind.label, 40)}
                   </div>
                   <div className="wiki-heat-cells" style={{ gridTemplateColumns: `repeat(${years.length}, 1fr)` }}>
                     {matrix[ind.key]?.map((share, i) => (
@@ -90,7 +89,7 @@ function CoverageHeatmap() {
       </div>
       <p className="small wiki-readout" aria-live="polite">
         {focus
-          ? `${shortLabel(LABEL_OVERRIDES[focus.key] ?? meta.indicators.find((i) => i.key === focus.key)?.label ?? focus.key, 48)}, ${focus.year}: ${Math.round(
+          ? `${shortLabel(indicatorLabel(meta, focus.key), 48)}, ${focus.year}: ${Math.round(
               (matrix[focus.key]?.[years.indexOf(focus.year)] ?? 0) * 100,
             )}% of countries report`
           : "Hover a cell for the share of countries reporting. Dark means most countries, white means none."}
@@ -101,7 +100,7 @@ function CoverageHeatmap() {
         rows={meta.indicators.map((ind) => {
           const m = matrix[ind.key] ?? [];
           const at = (i: number) => `${Math.round((m[i] ?? 0) * 100)}%`;
-          return [shortLabel(LABEL_OVERRIDES[ind.key] ?? ind.label, 48), at(0), at(Math.floor(years.length / 2)), at(years.length - 5), at(years.length - 1)];
+          return [shortLabel(ind.label, 48), at(0), at(Math.floor(years.length / 2)), at(years.length - 5), at(years.length - 1)];
         })}
       />
     </div>
