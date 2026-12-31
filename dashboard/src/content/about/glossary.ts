@@ -131,7 +131,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     id: "held-back",
     term: "Held back",
     definition:
-      "An indicator whose forecasts failed the publish test on past years. It has no forecast for any country, and each country shows \"Not forecast\" for it.",
+      "An indicator whose forecasts failed the publish test on past years, or that has too few past values to test. It has no forecast for any country, and each country shows \"Not forecast\" for it.",
     section: "forecast-test",
   },
   {

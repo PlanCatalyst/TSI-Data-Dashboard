@@ -93,7 +93,7 @@ export const section: SectionContent = {
       body: [
         "Forecasts are more accurate for some indicators than for others, so we test each indicator before we publish its forecasts.",
         "An indicator passes when three things are true. On the countries the calibration was not fitted on, its band held the later value between {hitRateLow} and {hitRateHigh} of the time. On the same countries, its average error is no more than {maxErrorVsNoChange} larger than the error of a forecast that assumes no change. For at least half of the countries, its range at the outlook year is no narrower than in any earlier forecast year.",
-        "An indicator that fails is [[held-back|held back]]. Every country shows \"Not forecast\" for it, with a link to this section. The table above lists the result for each indicator.",
+        "An indicator that fails is [[held-back|held back]]. An indicator with too few past values to test is also held back. Every country shows \"Not forecast\" for it, with a link to this section. The table above lists the result for each indicator.",
         "Within a published indicator, one country's series can still have no forecast if it fails a quality check. That country shows that its forecast is unavailable.",
         "This release publishes forecasts for {forecastPublished} of {forecastIndicators} indicators.",
       ],
@@ -164,8 +164,8 @@ export const LABEL_SCALE: { id: string; outlook: OutlookClass; chip: string; rul
     id: "held-back",
     outlook: "none",
     chip: "Not forecast",
-    rule: "The indicator failed the publish test, so no country has a forecast for it.",
-    plain: "The indicator failed the publish test, so no country has a forecast for it.",
+    rule: "The indicator failed the publish test or has too few past values to test, so no country has a forecast for it.",
+    plain: "The indicator failed the publish test or has too few past values to test, so no country has a forecast for it.",
   },
   {
     id: "unavailable",
@@ -183,11 +183,11 @@ export const FORECAST_VISUAL_COPY = {
   illustrative:
     "Illustrative series made up for this example. Its widening factor is also an example. The real factor is set for each indicator at each update.",
   tableLead:
-    "An indicator is published when its hit rate is between {hitRateLow} and {hitRateHigh} and its error is no more than {maxErrorVsNoChange} above a forecast of no change. Its range must also not get narrower for later years.",
+    "An indicator is published when its hit rate is between {hitRateLow} and {hitRateHigh} and its error is no more than {maxErrorVsNoChange} above a forecast of no change. For at least half of its countries, its range must also not get narrower for later years.",
   confidenceLead:
     "Each Improving, Steady or Worsening label has a [[confidence]] level. The level depends on how many of these checks the forecast passes.",
   cameTrueLead:
     "We made each forecast again from {confidenceYearsBefore} before the end of its series. The table gives the share of labels that were right, and how many we tested.",
-  exampleLead: "This is the Improving or Worsening forecast in this release that misses the most checks.",
+  exampleLead: "This is one of the Improving or Worsening forecasts in this release that miss the most checks.",
   off: "The method is described in the text above and in the detail below.",
 } as const;

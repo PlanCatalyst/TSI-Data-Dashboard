@@ -39,7 +39,7 @@ export const section: SectionContent = {
       id: "family-goal",
       heading: "Share of a goal",
       body: [
-        "We use this once, for aid to agriculture. We first turn aid into a share of the country's national income, then compare it with a goal of 2%. At 2% the score is 75, at 1% it is 37.5, and with no aid it is 0. Above 2% the score rises evenly to 100, which is the highest share on record, about 16%.",
+        "We use this once, for aid to agriculture. We first turn aid into a share of the country's national income, then compare it with a goal of 2%. Both amounts are in the dollars of the same fixed year, so inflation does not change the share. At 2% the score is 75, at 1% it is 37.5, and with no aid it is 0. Above 2% the score rises evenly to 100, which is the highest share on record, about 16%.",
       ],
     },
     {

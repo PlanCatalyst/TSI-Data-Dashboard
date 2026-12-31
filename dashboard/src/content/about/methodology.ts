@@ -92,7 +92,7 @@ export const METHODOLOGY: MethodologyRow[] = [
   { key: "ihr", family: "index", unit: "Capacity score, 0 to 100", benchmark: null, benchmarkText: "None, value is the score", slider: { min: 0, max: 100, step: 1, start: 65 } },
   { key: "food", family: "ratio", unit: "% of population", benchmark: 20, benchmarkText: "20%", best: 1, slider: { min: 1, max: 100, step: 1, start: 45 } },
   { key: "susag", family: "index", unit: "% of agricultural area", benchmark: null, benchmarkText: "None, value is the score", slider: { min: 0, max: 100, step: 1, start: 40 } },
-  { key: "agoda", family: "goal", unit: "Aid as % of national income", benchmark: 2, benchmarkText: "2% of national income", best: 15.97, slider: { min: 0, max: 4, step: 0.05, start: 0.5 } },
+  { key: "agoda", family: "goal", unit: "Aid as % of national income", benchmark: 2, benchmarkText: "2% of national income", best: 16.29, slider: { min: 0, max: 4, step: 0.05, start: 0.5 } },
   { key: "water", family: "gap", unit: "% of population using safely managed drinking water", benchmark: 72.9, benchmarkText: "72.9% coverage (gap of 27.1)", best: 100, slider: { min: 0, max: 100, step: 1, start: 60 } },
   { key: "sanit", family: "gap", unit: "% of population using safely managed sanitation", benchmark: 57, benchmarkText: "57% coverage (gap of 43)", best: 100, slider: { min: 0, max: 100, step: 1, start: 45 } },
   { key: "washmort", family: "ratio", unit: "Deaths per 100,000 people", benchmark: 10, benchmarkText: "10 per 100,000", best: 0.42214, slider: { min: 0.5, max: 100, step: 0.5, start: 25 } },
