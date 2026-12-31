@@ -35,6 +35,12 @@ never published, so no consumer reads it. Consumers that ignore the new meta
 fields and do not fetch `projections.json` keep reading valid payloads, so this
 is a minor bump. Spec: `docs/spec-forecasting.md`.
 
+**2026-12-30 (schemaVersion 1.3.0, additive):** every outlook record gains
+`confidence` and `confidenceReasons` (§8), `meta.projections` gains
+`confidence` with the thresholds and how often each level came true (§2 field
+notes), and `failedTest` gains the value `range_narrows`. No existing field
+changes, so this is a minor bump.
+
 **Illustrative examples:** sample payloads below (for example the 185-country and
 2014-2024 year lists) are shapes, not current counts. Authoritative current values come
 from the published `meta.json`.
@@ -89,7 +95,7 @@ bootstrap, caches in React context.
 
 ```jsonc
 {
-  "schemaVersion": "1.2.0",
+  "schemaVersion": "1.3.0",
   "generatedAt": "2026-04-23T12:00:00Z",
   "pipelineRunId": "2026H1-abcdef01",
   "scoringDirection": "higher_is_better",
@@ -109,6 +115,19 @@ bootstrap, caches in React context.
     "maxErrorVsNoChange": 0.1,
     "model": "arima_1_1_0",
     "calibratedRunId": "2026H2-abcdef01",
+    "confidence": {
+      "minChance": 0.8,
+      "steadyHighChance": 0.9,
+      "minGainVsNoChange": 0.05,
+      "maxRange": 10,
+      "recentYears": 10,
+      "cameTrue": {
+        "yearsBefore": [3, 6, 9],
+        "all":       { "high": { "share": 0.96, "checks": 4700 }, "medium": { "share": 0.82, "checks": 950 }, "low": { "share": 0.68, "checks": 1100 } },
+        "direction": { "high": { "share": 0.92, "checks": 500 },  "medium": { "share": 0.81, "checks": 280 }, "low": { "share": 0.63, "checks": 170 } },
+        "steady":    { "high": { "share": 0.96, "checks": 4200 }, "medium": { "share": 0.82, "checks": 670 }, "low": { "share": 0.69, "checks": 930 } }
+      }
+    },
     "indicators": {
       "u5mr": {
         "status": "forecast",
@@ -238,12 +257,30 @@ bootstrap, caches in React context.
     `errorVsNoChange` is the model's mean absolute error over the same
     checks divided by that of a "no change" forecast, minus 1 (negative is
     better than no change). `checks` is the number of held-out checks.
-    `failedTest` is `hit_rate`, `error_vs_no_change` or `null`. When an
+    `failedTest` is `hit_rate`, `error_vs_no_change`, `range_narrows` or
+    `null`. `range_narrows` (1.3.0) means that for more than half of the
+    countries forecast the range at the outlook year is narrower than at an
+    earlier forecast year, so the published range would claim more certainty
+    about a later year than about an earlier one. When an
     indicator has no held-out checks, `hitRate` and `errorVsNoChange` are
     `null`, `status` is `held_back` and `failedTest` is
     `insufficient_checks`. `trackRecord` is `null` on the first run after
     release; afterwards it compares the previous run's archived forecasts
     with values now published: `{hitRate, checks, previousRunId}`.
+  - `confidence`, **added 2026-12-30 (schemaVersion 1.3.0)**: the thresholds
+    behind each record's `confidence` (§8) and how often each level came true.
+    `minChance`: lowest chance of the label for High on Improving or Worsening,
+    and for Medium on Steady. `steadyHighChance`: lowest chance for High on
+    Steady. `minGainVsNoChange`: how much smaller the indicator's backtest
+    error must be than that of "no change". `maxRange`: widest range at the
+    outlook year, in score points. `recentYears`: how many years before
+    `lastYear` are searched for a change larger than the forecast change.
+    `cameTrue`: forecasts made again from `yearsBefore` years before the end of
+    each series, `horizonYears` ahead, for the indicators with status
+    `forecast`. For `all` labels, `direction` (Improving and Worsening) and
+    `steady`, each level has `share`, the part whose label was right, and
+    `checks`, how many were tested. `share` is `null` when `checks` is 0.
+    Uncertain has no level and is not counted.
 - `pillars[*].repIndicator`: single indicator whose score is used as the pillar
   score when a pillar has exactly one indicator (women, climate, pri). Also
   lets the frontend draw a "headline indicator" badge per pillar.
@@ -561,21 +598,23 @@ is opened, and ignores it when its `pipelineRunId` differs from
         "lo":    [60.9, 60.8, 60.6],
         "hi":    [63.1, 64.6, 66.0],
         "p": { "better": 0.7135, "steady": 0.2410, "worse": 0.0455 },
-        "outlook": "improving"
+        "outlook": "improving",
+        "confidence": "medium",
+        "confidenceReasons": ["low_chance"]
       },
       // unavailable: the series failed a gate (reason is in the pipeline log only)
       "uhc": {
         "status": "unavailable",
         "lastYear": 2021, "lastValue": 54.0,
         "years": null, "value": null, "lo": null, "hi": null,
-        "p": null, "outlook": null
+        "p": null, "outlook": null, "confidence": null, "confidenceReasons": null
       },
       // held_back: the indicator failed the publish test for every country
       "mmr": {
         "status": "held_back",
         "lastYear": 2023, "lastValue": 48.5,
         "years": null, "value": null, "lo": null, "hi": null,
-        "p": null, "outlook": null
+        "p": null, "outlook": null, "confidence": null, "confidenceReasons": null
       }
       // ... every indicator key from meta.indicators ...
     }
@@ -621,6 +660,24 @@ is opened, and ignores it when its `pipelineRunId` differs from
 - `outlook`: `improving`, `steady` or `worsening` when `p.better`, `p.steady`
   or `p.worse` is at least `meta.projections.likelyThreshold`; otherwise
   `uncertain`. `null` unless `status` is `forecast`.
+- `confidence`, `confidenceReasons`, **added 2026-12-30 (schemaVersion
+  1.3.0)**: how much the label can be relied on. Both are `null` unless
+  `status` is `forecast` and `outlook` is `improving`, `steady` or
+  `worsening`. `confidenceReasons` lists the checks that keep the forecast
+  from `high`, in the order below, and is `[]` when `confidence` is `high`.
+  Thresholds are in `meta.projections.confidence`.
+
+  | Reason | The check that is missed | Applies to |
+  |---|---|---|
+  | `low_chance` | The chance of the label is at least `minChance` (`steadyHighChance` for `steady`) | all three labels |
+  | `small_gain` | The indicator's `errorVsNoChange` is at most `-minGainVsNoChange` | `improving`, `worsening` |
+  | `wide_range` | `hi - lo` at the outlook year is at most `maxRange` | all three labels |
+  | `recent_jump` | No change between two consecutive published scores in the `recentYears` years before `lastYear` is larger than the forecast change, the last `value` minus `lastValue` | `improving`, `worsening` |
+
+  `improving` and `worsening`: `high` misses none, `medium` misses one, `low`
+  misses two or more. `steady`: `high` misses neither, `medium` has a chance
+  from `minChance` up to `steadyHighChance` and a range within `maxRange`,
+  `low` is the rest.
 
 ### Quality gates (eligibility)
 
@@ -660,16 +717,19 @@ failure aborts the whole upload (§7):
    `meta.projections.outlookYear`.
 2. `series` has exactly the `iso3` keys of `countries.json`, and each has
    exactly the indicator keys of `meta.indicators`.
-3. Every record has all nine keys; `status` is one of the three values.
+3. Every record has all eleven keys; `status` is one of the three values.
 4. `forecast` records: `years` is non-empty, consecutive, starts at
    `lastYear + 1` and ends at `outlookYear`; `value`, `lo`, `hi` have the same
    length and no `null`; every number is in `[0, 100]` and
    `lo <= value <= hi`; `p` sums to 1 within 0.001; `outlook` is one of the
    four labels and agrees with `p` and `likelyThreshold`.
-5. `unavailable` and `held_back` records: `years`, `value`, `lo`, `hi`, `p`
-   and `outlook` are all `null`.
+5. `unavailable` and `held_back` records: `years`, `value`, `lo`, `hi`, `p`,
+   `outlook`, `confidence` and `confidenceReasons` are all `null`.
 6. Every record of an indicator is `held_back` exactly when
    `meta.projections.indicators[key].status` is `held_back`.
+7. `confidence` and `confidenceReasons` equal the values worked out again from
+   the record, its history in `timeseries.json` and
+   `meta.projections.confidence`.
 
 ### Failure and rollback
 

@@ -11,7 +11,9 @@ need-oriented ``score``). For every iso3 and every taxonomy key the engine:
 3. turns backtest errors into calibration factors and the held-out publish
    test (``src.forecasting.calibration``);
 4. scores the calibrated median and band with the series' frozen scorer, and
-   draws seeded samples at the outlook year for the chances and label.
+   draws seeded samples at the outlook year for the chances and label;
+5. gives each label a confidence level, and repeats the forecasts of published
+   indicators from past years to count how often each level came true.
 
 Scores stay need-oriented inside the stage, except the published-orientation
 values on each outcome (``value``, ``lo``, ``hi``, ``last_value``), which use
@@ -36,8 +38,11 @@ from src.forecasting.calibration import (
     Factor,
     calibration_factors,
     held_out_test,
+    narrowing_share,
     publish_decision,
 )
+from src.forecasting.confidence import CHANCE_OF_LABEL, ConfidenceRules, assess_confidence
+from src.forecasting.confidence_backtest import confidence_backtest
 from src.forecasting.config import ForecastSettings
 from src.forecasting.models import UnstableForecastFit, fit_arima_110
 from src.forecasting.scoring import (
@@ -64,8 +69,8 @@ STATUS_HELD_BACK = "held_back"
 class SeriesOutcome:
     """One iso3 x indicator outcome.
 
-    ``years``, ``value``, ``lo``, ``hi``, ``p`` and ``outlook`` are the public
-    fields: set only when ``status`` is ``forecast``. The ``raw_*``, ``k`` and
+    ``years``, ``value``, ``lo``, ``hi``, ``p``, ``outlook``, ``confidence`` and
+    ``confidence_reasons`` are the public fields: set only when ``status`` is ``forecast``. The ``raw_*``, ``k`` and
     ``scored_*`` fields hold what was computed for every fitted series,
     including held-back ones, for the private archive and the track record.
     """
@@ -83,6 +88,8 @@ class SeriesOutcome:
     hi: Optional[list[float]] = None
     p: Optional[dict[str, float]] = None
     outlook: Optional[str] = None
+    confidence: Optional[str] = None
+    confidence_reasons: Optional[list[str]] = None
     k: Optional[list[float]] = None
     raw_median: Optional[list[float]] = None
     raw_sd: Optional[list[float]] = None
@@ -94,6 +101,8 @@ class SeriesOutcome:
     scored_hi: Optional[list[float]] = None
     scored_p: Optional[dict[str, float]] = None
     scored_outlook: Optional[str] = None
+    scored_confidence: Optional[str] = None
+    scored_confidence_reasons: Optional[list[str]] = None
 
     @property
     def gate_code(self) -> Optional[str]:
@@ -111,6 +120,7 @@ class IndicatorOutcome:
     checks: int
     k: dict[int, float]
     factors: dict[int, Factor]
+    narrowing_share: Optional[float] = None
     track_record: Optional[dict] = None
 
 
@@ -124,6 +134,7 @@ class ForecastRun:
     outlook_year: int
     series: dict[tuple[str, str], SeriesOutcome]
     indicators: dict[str, IndicatorOutcome]
+    came_true: dict[str, dict[str, dict]] = field(default_factory=dict)
     fits: int = 0
     failed_fits: int = 0
     convergence_warnings: int = 0
@@ -227,11 +238,12 @@ def run_forecasts(
             g = by_series.get((iso3, t.series_code)) if t.series_code else None
             obs_years = g["year"].tolist() if g is not None else []
             obs_values = g["value"].astype(float).tolist() if g is not None else []
+            obs_scores = (100.0 - g["score"].astype(float)).round(1).tolist() if g is not None else []
             last_year = int(obs_years[-1]) if obs_years else None
-            last_value = round(100.0 - float(g["score"].iloc[-1]), 1) if g is not None else None
+            last_value = obs_scores[-1] if obs_scores else None
             reasons = _gate_and_horizon(obs_years, obs_values, end_year=last_observed,
                                         outlook_year=outlook_year, max_horizon=settings.max_horizon)
-            item = {"series_code": t.series_code, "years": obs_years, "values": obs_values,
+            item = {"series_code": t.series_code, "years": obs_years, "values": obs_values, "scores": obs_scores,
                     "last_year": last_year, "last_value": last_value, "reasons": reasons}
             prepared[(iso3, t.frontend_key)] = item
             if reasons:
@@ -286,18 +298,22 @@ def run_forecasts(
     tests = held_out_test(checks, iso3s, keys, settings)
     indicators: dict[str, IndicatorOutcome] = {}
     for t in taxonomy:
-        status, failed_test = publish_decision(tests[t.frontend_key], settings)
         test = tests[t.frontend_key]
+        k = {h: f.k for h, f in factors[t.frontend_key].items()}
+        sds = [prepared[(iso3, t.frontend_key)]["fit"][1] for iso3 in iso3s
+               if "fit" in prepared[(iso3, t.frontend_key)]]
+        narrowing = narrowing_share(sds, k)
+        status, failed_test = publish_decision(test, settings, narrowing)
         indicators[t.frontend_key] = IndicatorOutcome(
             key=t.frontend_key, series_code=t.series_code, status=status, failed_test=failed_test,
             hit_rate=test.hit_rate, error_vs_no_change=test.error_vs_no_change, checks=test.checks,
-            k={h: f.k for h, f in factors[t.frontend_key].items()},
-            factors=factors[t.frontend_key],
+            k=k, factors=factors[t.frontend_key], narrowing_share=narrowing,
         )
 
     # Score bands and draws with each series code's frozen scorer.
     scorers: dict[str, FrozenScorer] = {}
     z_band = settings.z_band
+    rules = ConfidenceRules.from_settings(settings)
     series: dict[tuple[str, str], SeriesOutcome] = {}
     for t in taxonomy:
         ind = indicators[t.frontend_key]
@@ -329,12 +345,18 @@ def run_forecasts(
             p = chances(publish_orientation(scorer.need(draws)), item["last_value"],
                         settings.material_change)
             label = outlook_label(p, settings.likely_threshold)
+            confidence, reasons = assess_confidence(
+                label, chance=p[CHANCE_OF_LABEL[label]] if label in CHANCE_OF_LABEL else 0.0,
+                value=float(value[-1]), lo=float(lo[-1]), hi=float(hi[-1]),
+                last_value=item["last_value"], history=list(zip(item["years"], item["scores"])),
+                error_vs_no_change=ind.error_vs_no_change, rules=rules)
             f_years = list(range(item["last_year"] + 1, outlook_year + 1))
             scored_fields = dict(
                 k=k, raw_median=median.tolist(), raw_sd=sd.tolist(),
                 raw_lo=raw_lo.tolist(), raw_hi=raw_hi.tolist(), scored_years=f_years,
                 scored_value=[float(v) for v in value], scored_lo=[float(v) for v in lo],
                 scored_hi=[float(v) for v in hi], scored_p=p, scored_outlook=label,
+                scored_confidence=confidence, scored_confidence_reasons=reasons,
             )
             if ind.status == STATUS_HELD_BACK:
                 series[(iso3, t.frontend_key)] = SeriesOutcome(status=STATUS_HELD_BACK, **base,
@@ -344,8 +366,16 @@ def run_forecasts(
                     status=STATUS_FORECAST, **base, **scored_fields,
                     years=f_years, value=scored_fields["scored_value"],
                     lo=scored_fields["scored_lo"], hi=scored_fields["scored_hi"],
-                    p=p, outlook=label,
+                    p=p, outlook=label, confidence=confidence, confidence_reasons=reasons,
                 )
+
+    published = [k for k, i in indicators.items() if i.status == STATUS_FORECAST]
+    came_true = confidence_backtest(
+        {sid: (item["years"], item["values"], item["scores"]) for sid, item in prepared.items()},
+        keys=published,
+        scorers={t.frontend_key: scorers[t.series_code] for t in taxonomy if t.series_code in scorers},
+        iso3s=iso3s, settings=settings, run_fits=lambda tasks: _run_fits(tasks, workers),
+    )
 
     for key in keys:
         entries = unavailable_log.get(key)
@@ -355,7 +385,7 @@ def run_forecasts(
     run = ForecastRun(
         run_id=run_id, settings=settings, years=years, iso3s=iso3s,
         last_observed_year=last_observed, outlook_year=outlook_year,
-        series=series, indicators=indicators, fits=fits, failed_fits=failed,
+        series=series, indicators=indicators, came_true=came_true, fits=fits, failed_fits=failed,
         convergence_warnings=conv, seconds=time.perf_counter() - started, checks=checks,
     )
     log(f"forecast fits: {fits} ({failed} failed, {conv} convergence warnings) "
@@ -364,7 +394,7 @@ def run_forecasts(
 
 
 def public_record(o: SeriesOutcome) -> dict:
-    """The contract section 8 record for one outcome (nine keys, nulls where
+    """The contract section 8 record for one outcome (eleven keys, nulls where
     absent). The forecast stage validates these and the publisher writes them."""
     forecast = o.status == STATUS_FORECAST
     return {
@@ -377,4 +407,6 @@ def public_record(o: SeriesOutcome) -> dict:
         "hi": list(o.hi) if forecast else None,
         "p": dict(o.p) if forecast else None,
         "outlook": o.outlook if forecast else None,
+        "confidence": o.confidence if forecast else None,
+        "confidenceReasons": o.confidence_reasons if forecast else None,
     }

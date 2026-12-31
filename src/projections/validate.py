@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping, Optional
 
+from src.forecasting.confidence import CHANCE_OF_LABEL, LEVELS, ConfidenceRules, assess_confidence
 from src.projections.quality_gates import UX_UNAVAILABLE_COPY
 
 STATUS_FORECAST = "forecast"
@@ -21,16 +22,17 @@ STATUS_UNAVAILABLE = "unavailable"
 STATUS_HELD_BACK = "held_back"
 RECORD_STATUSES = frozenset({STATUS_FORECAST, STATUS_UNAVAILABLE, STATUS_HELD_BACK})
 OUTLOOK_LABELS = frozenset({"improving", "steady", "worsening", "uncertain"})
-RECORD_KEYS = ("status", "lastYear", "lastValue", "years", "value", "lo", "hi", "p", "outlook")
+RECORD_KEYS = ("status", "lastYear", "lastValue", "years", "value", "lo", "hi", "p", "outlook",
+               "confidence", "confidenceReasons")
 CHANCE_KEYS = ("better", "steady", "worse")
-NULL_UNLESS_FORECAST = ("years", "value", "lo", "hi", "p", "outlook")
+NULL_UNLESS_FORECAST = ("years", "value", "lo", "hi", "p", "outlook", "confidence", "confidenceReasons")
 SUM_TOLERANCE = 0.001
 
 # meta.projections fields that must be non-null when enabled (contract section 7 item 6).
 META_OUTLOOK_FIELDS = (
     "firstProjectedYear", "lastObservedYear", "outlookYear", "horizonYears", "maxHorizon",
     "bandLevel", "materialChange", "likelyThreshold", "hitRateTolerance",
-    "maxErrorVsNoChange", "model", "calibratedRunId", "indicators",
+    "maxErrorVsNoChange", "model", "calibratedRunId", "confidence", "indicators",
 )
 
 
@@ -128,6 +130,12 @@ def validate_record(
     expected = _label_for(p, likely_threshold)
     if outlook != expected:
         _fail(label, f"outlook {outlook!r} disagrees with p and likelyThreshold ({expected!r})")
+    level, reasons = rec["confidence"], rec["confidenceReasons"]
+    if outlook == "uncertain":
+        if level is not None or reasons is not None:
+            _fail(label, "an uncertain outlook has a confidence level")
+    elif level not in LEVELS or not isinstance(reasons, list):
+        _fail(label, f"confidence {level!r} with reasons {reasons!r} is not a level with a list")
 
 
 def _last_published(arr: list, years: list[int]) -> tuple[Optional[int], Optional[float]]:
@@ -170,6 +178,7 @@ def validate_projections(
         _fail("meta.projections.indicators", "keys differ from meta.indicators")
     years = list(meta["years"])
     threshold = proj["likelyThreshold"]
+    rules = ConfidenceRules.from_meta(proj["confidence"])
 
     for iso3, recs in series.items():
         if not isinstance(recs, Mapping) or set(recs) != set(keys):
@@ -188,3 +197,12 @@ def validate_projections(
             if rec["lastYear"] != last_year or rec["lastValue"] != last_value:
                 _fail(label, f"lastYear/lastValue {rec['lastYear']}/{rec['lastValue']} differ from "
                       f"the last published score {last_year}/{last_value}")
+            if rec["status"] == STATUS_FORECAST and rec["outlook"] != "uncertain":
+                expected = assess_confidence(
+                    rec["outlook"], chance=rec["p"][CHANCE_OF_LABEL[rec["outlook"]]],
+                    value=rec["value"][-1], lo=rec["lo"][-1], hi=rec["hi"][-1], last_value=last_value,
+                    history=[(y, v) for y, v in zip(years, arr) if v is not None],
+                    error_vs_no_change=meta_inds[key].get("errorVsNoChange"), rules=rules)
+                if (rec["confidence"], rec["confidenceReasons"]) != expected:
+                    _fail(label, f"confidence {rec['confidence']!r} {rec['confidenceReasons']!r} differs from "
+                          f"the level worked out from the record {expected!r}")

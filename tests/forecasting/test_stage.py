@@ -62,12 +62,13 @@ def test_archive_folder_holds_records_calibration_and_scorecard(runs):
     assert (folder / "scorecard.csv").exists()
     records = pd.read_csv(folder / "records.csv")
     assert {"iso3", "key", "status", "gate_code", "year", "raw_median", "raw_sd", "k",
-            "raw_lo", "raw_hi", "value", "lo", "hi"} <= set(records.columns)
+            "raw_lo", "raw_hi", "value", "lo", "hi", "confidence", "confidence_reasons"} <= set(records.columns)
     # Gate codes are kept in the private archive.
     assert records.loc[records["status"] == "unavailable", "gate_code"].notna().all()
     scorecard = pd.read_csv(folder / "scorecard.csv")
     assert list(scorecard.columns) == SCORECARD_COLUMNS
     assert len(scorecard) == 32
+    assert "narrowing_share" in scorecard.columns
     calibration = pd.read_csv(folder / "calibration.csv")
     assert set(calibration["horizon"]) == set(range(1, second.settings.max_horizon + 1))
 
