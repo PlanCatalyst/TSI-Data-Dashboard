@@ -101,22 +101,15 @@ pillars:
 
           - frontend_key: u5mr
             id: "3.2.1"
-            name: "Under 5 Mortality Ratio"
+            name: "Under-five mortality rate"
             definition: >
-              Proportion of births attended by skilled health personnel (generally doctors, nurses
-              or midwives but can refer to other health professionals providing childbirth care) is
-              the proportion of childbirths attended by skilled health personnel. According to the
-              current definition these are competent maternal and newborn health (MNH) professionals
-              educated, trained and regulated to national and international standards. They are
-              competent to: (i) provide and promote evidence-based, human-rights based, quality,
-              socio-culturally sensitive and dignified care to women and newborns; (ii) facilitate
-              physiological processes during labour and delivery to ensure a clean and positive
-              childbirth experience; and (iii) identify and manage or refer women and/or newborns
-              with complications.
+              The probability that a child born in a given year dies before reaching the age of 5,
+              if subject to the age-specific mortality rates of that year, expressed per 1,000 live
+              births.
               Consult the metadata for more information:
-              https://unstats.un.org/sdgs/metadata/files/Metadata-03-01-02.pdf
+              https://unstats.un.org/sdgs/metadata/files/Metadata-03-02-01.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "Deaths per 1,000 live births"
             data_source: "SDG Indicators Database"
             scoring: >
               One minus the ratio of the SDG target of 25 to the country value.
@@ -137,7 +130,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-02-02-01.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of children under 5"
             data_source: "SDG Indicators Database"
             scoring: >
               One minus the ratio of the threshold low level of 12% to the country value.
@@ -146,7 +139,7 @@ pillars:
 
           - frontend_key: maln
             id: "2.2.2"
-            name: "Prevalence of malnutrition"
+            name: "Prevalence of overweight in children under 5"
             definition: >
               Prevalence of overweight (weight for height >+2 standard deviation from the median
               of the World Health Organization (WHO) Child Growth Standards) among children under
@@ -154,7 +147,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-02-02-02a.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of children under 5"
             data_source: "SDG Indicators Database"
             scoring: >
               One minus the ratio of the threshold low level of 2.5% to the country value.
@@ -171,7 +164,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-02-02-03.pdf
             available_for_all_countries: "No, 31 reporting, only missing Palestine"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of women aged 15 to 49"
             data_source: "SDG Indicators Database"
             scoring: >
               One minus the ratio of the threshold low level of 25% to the country value.
@@ -193,7 +186,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-03-07-01.pdf
             available_for_all_countries: "No, 30 reporting"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of women aged 15 to 49 with a need for family planning"
             data_source: "SDG Indicators Database"
             scoring: >
               Higher is better, no inversion. One minus the ratio of the global average
@@ -212,7 +205,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-03-07-02.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Rate per 1000 girls aged 15-19"
+            unit_or_measure: "Births per 1,000 women aged 15 to 19"
             data_source: "SDG Indicators Database"
             scoring: >
               One minus the ratio of a threshold elevated rate of 20 to the country value.
@@ -234,7 +227,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-03-0D-01.pdf
             available_for_all_countries: "No, 31 reporting, only missing Palestine"
-            unit_or_measure: "Index score, 0 - 100"
+            unit_or_measure: "Average of the IHR capacity scores, 0 to 100%"
             data_source: "SDG Indicators Database"
             scoring: "100 - Index score, 0 - 100"
 
@@ -260,7 +253,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-02-01-02.pdf
             available_for_all_countries: "No, 27 reporting, added four values from WB"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of population"
             data_source: "SDG Indicators Database"
             scoring: >
               One minus the ratio of the IPC threshold of 20% to the country value.
@@ -271,21 +264,15 @@ pillars:
             id: "2.4.1"
             name: "Proportion of agricultural area under productive and sustainable agriculture"
             definition: >
-              For each country, scores are assigned to each sub-indicator based on the applicable
-              method described in Annexes 1 and 2, and the average score determines the
-              classification of the country into one of five bands with respect to the trend towards
-              productive and sustainable agriculture as well as status with respect to productive
-              and sustainable agriculture.
+              The share of a country's agricultural land area that is farmed productively and
+              sustainably, assessed across economic, social and environmental themes.
               Consult the metadata for more information:
-              https://unstats.un.org/sdgs/metadata/files/Metadata-02-04-01proxy.pdf
+              https://unstats.un.org/sdgs/metadata/files/Metadata-02-04-01.pdf
             available_for_all_countries: "No, 31 reporting"
-            unit_or_measure: "Score from 1-5, represents status with respect to sustainable agriculture"
+            unit_or_measure: "% of agricultural area"
             data_source: "SDG Indicators Database"
             scoring: >
-              Inverse of score squared, to have the correct directionality.
-              One minus the ratio of the optimum score of 5 (with data transformation = 0.04) to
-              the country value. Any countries having a value less than the global average are
-              harmonized to 0. Results normalized to 0, 100.
+              100 - original indicator for correct directionality.
 
       - key: agrivc
         label: "Agricultural systems & value chains"
@@ -300,7 +287,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-02-0A-02.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Millions of constant 2022 USD"
+            unit_or_measure: "Millions of constant 2024 USD"
             data_source: "SDG Indicators Database"
             scoring: >
               Normalized to country GDP to enable for comparison.
@@ -331,7 +318,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-06-01-01.pdf
             available_for_all_countries: "Without element of water being \"free from contaminants\", 31 reporting, only missing Comoros"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of population"
             data_source: "SDG Indicators Database"
             scoring: >
               100 - original indicator for correct directionality.
@@ -341,7 +328,7 @@ pillars:
 
           - frontend_key: sanit
             id: "6.2.1"
-            name: "Proportion of population not using safely managed sanitation services"
+            name: "Proportion of population using safely managed sanitation services"
             definition: >
               The proportion of the population using safely managed sanitation services is defined
               as the proportion of the population using an improved sanitation facility which is not
@@ -354,7 +341,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-06-02-01a.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of population"
             data_source: "SDG Indicators Database"
             scoring: >
               100 - original indicator for correct directionality.
@@ -398,7 +385,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-07-01-01.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of population"
             data_source: "SDG Indicators Database"
             scoring: >
               100 - original indicator for correct directionality.
@@ -420,7 +407,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-07-01-02.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of population"
             data_source: "SDG Indicators Database"
             scoring: >
               100 - original indicator for correct directionality.
@@ -441,7 +428,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-07-02-01.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Percentage of final consumption energy"
+            unit_or_measure: "% of total final energy consumption"
             data_source: "SDG Indicators Database"
             scoring: >
               Higher is better, no inversion. One minus the ratio of a goal of 20%
@@ -463,7 +450,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-08-10-02.pdf
             available_for_all_countries: "No, 31 reporting"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of adults aged 15 and over"
             data_source: "SDG Indicators Database"
             scoring: >
               100 - original indicator for correct directionality.
@@ -495,7 +482,7 @@ pillars:
               Consult the documentation:
               https://hdr.undp.org/sites/default/files/2023-24_HDR/hdr2023-24_technical_notes.pdf
             available_for_all_countries: "No, 31 reporting, only missing Palestine"
-            unit_or_measure: "Index score, 0 - 100, represents inequality level"
+            unit_or_measure: "Index score, 0 to 1, higher means more inequality"
             data_source: "UNDP Human Development Reports"
             scoring: >
               One minus the ratio of the min group value of 0.32 to the country value.
@@ -525,7 +512,7 @@ pillars:
               Consult the technical documentation:
               https://gain.nd.edu/assets/522870/nd_gain_countryindextechreport_2023_01.pdf
             available_for_all_countries: "No, 29 reporting"
-            unit_or_measure: "Index score, 0 - 100, represents vulnerability level"
+            unit_or_measure: "Index score, 0 to 1, higher means more vulnerable"
             data_source: "University of Notre Dame"
             scoring: >
               One minus the ratio of the global average of 0.46 to the country value.
@@ -584,7 +571,7 @@ pillars:
               Consult the metadata for more information:
               https://unstats.un.org/sdgs/metadata/files/Metadata-01-02-01.pdf
             available_for_all_countries: "Yes"
-            unit_or_measure: "Proportion (or percentage (%)"
+            unit_or_measure: "% of population"
             data_source: "SDG Indicators Database"
             scoring: >
               One minus the ratio of the threshold of 10 to the country value.
@@ -602,7 +589,7 @@ pillars:
               Consult the documentation:
               https://hdr.undp.org/mpi-2024-faqs
             available_for_all_countries: "No, 30 reporting, Djibouti and Somalia missing."
-            unit_or_measure: "Multidimensional index score, higher score represents a greater level of multidimensional poverty"
+            unit_or_measure: "Index score, 0 to 1, higher means more multidimensional poverty"
             data_source: "UNDP Human Development Reports"
             scoring: >
               One minus the ratio of the average of developing countries of 0.089 to the country value.

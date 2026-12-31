@@ -226,3 +226,31 @@ principle.
 **Status:** fixed 2026-11-03. A country-year with only one or two ratios
 scores null instead of a partial result.
 
+## DQ-15 Published names and units did not match the source
+
+**Seen:** the indicator "Prevalence of malnutrition" shows the share of young
+children who are overweight. Safely managed sanitation was named "not using",
+under-five mortality had a percentage as its unit, sustainable agriculture a 1
+to 5 score, and the gender inequality and ND-GAIN indexes a 0 to 100 scale for
+values between 0 and 1.
+**Evidence:** `seriesDescription` and `Units` on the raw UN SDG rows; the value
+range of the UNDP and ND-GAIN files.
+**Cause:** names and units in `indicators/indicators.yaml` are written by hand
+and nothing compared them with the source.
+**Rule:** `indicators/source_series.yaml` holds the reviewed source text of every
+series the pipeline reads. The clean stage stops when a fetch differs
+(`src/clean/source_series.py`), and `tests/indicators/test_names_match_source.py`
+fails when a name or unit in `indicators.yaml` does not agree with that text.
+**Fix:** names, units, two definitions and five internal aliases corrected
+2026-12-30. No score changes.
+
+## DQ-16 Aid and national income are in different years' dollars
+
+**Seen:** `agoda` divides aid by GDP rebased to 2022 dollars, and the source now
+reports aid in 2024 dollars.
+**Evidence:** `seriesDescription` of `DC_TOF_AGRL`: "millions of constant 2024
+United States dollars". GDP in 2024 dollars is 5.8% higher than in 2022 dollars
+for the median country, so the aid share is overstated by about that much.
+**Cause:** `_GDP_CONSTANT_ANCHOR_YEAR` in `src/calculating/pipeline.py` is a
+fixed 2022, and the source moved its price year.
+**Status:** open. Changing the anchor year changes published scores.

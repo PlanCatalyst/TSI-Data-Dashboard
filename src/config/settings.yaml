@@ -78,10 +78,10 @@ unsdg: # name must match client_factory.py
     - { code: "3.3.3", alias: "incidence_of_malaria" }
     # Maternal and child health
     - { code: "3.1.1", alias: "maternal_mortality_ratio" }
-    - { code: "3.2.1", alias: "under_5_mortality_ratio" }
+    - { code: "3.2.1", alias: "under_five_mortality_rate" }
     # Nutrition
     - { code: "2.2.1", alias: "prevalence_of_stunting" }
-    - { code: "2.2.2", alias: "prevalence_of_malnutrition" }
+    - { code: "2.2.2", alias: "prevalence_of_overweight_in_children_under_5" }
     - { code: "2.2.3", alias: "prevalence_of_anemia_in_women_aged_15_to_49_years" }
     # Reproductive health and family planning
     - { code: "3.7.1", alias: "portion_of_women_of_reproductive_age_with_family_planning_needs_met" }
@@ -99,8 +99,8 @@ unsdg: # name must match client_factory.py
     # === SOCIAL INFRASTRUCTURE ===
     # Water, sanitation, and hygiene (WASH)
     - { code: "6.1.1", alias: "proportion_of_population_using_safely_managed_drinking_water_services" }
-    - { code: "6.2.1", alias: "proportion_of_population_not_using_safely_managed_sanitation_services" }
-    - { code: "3.9.2", alias: "mortality_rate_attributable_to_household_and_ambient_air_pollution" }
+    - { code: "6.2.1", alias: "proportion_of_population_using_safely_managed_sanitation_services" }
+    - { code: "3.9.2", alias: "mortality_rate_attributed_to_unsafe_water_sanitation_and_hygiene" }
     # Off-grid power
     - { code: "7.1.1", alias: "proportion_of_population_with_access_to_electricity" }
     - { code: "7.1.2", alias: "proportion_of_population_with_primary_reliance_on_clean_fuels_and_technology" }
@@ -108,7 +108,7 @@ unsdg: # name must match client_factory.py
     # Digital financial inclusion
     - { code: "8.10.2", alias: "proportion_of_adults_15_or_older_with_account_at_a_financial_institution_or_with_a_mobile_money_service_provider" }
     # === ADDITIONAL CONSIDERATIONS ===
-    - { code: "1.2.1", alias: "proportion_of_population_below_the_international_poverty_line" }
+    - { code: "1.2.1", alias: "proportion_of_population_below_the_national_poverty_line" }
 
   # FetchHandler settings for robust autonomous retry handling
   settings:
