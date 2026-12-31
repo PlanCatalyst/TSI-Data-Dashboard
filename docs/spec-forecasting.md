@@ -1,7 +1,7 @@
 # Indicator outlooks (forecasting module)
 
 Status: draft
-Updated: 2026-11-27
+Updated: 2026-12-30
 Related: `docs/data-contract.md` §2 and §8, `src/forecasting/`, `src/forecasting/stage.py`,
 `src/projections/`, `dashboard/src/data/contract/projections.ts`
 
@@ -159,6 +159,13 @@ Acceptance criteria:
   hatch over the null fill; no forecast uses the null fill. The legend names each class with its
   country count and states "Expected change in score, <lastObservedYear> to <outlookYear>".
 - Tooltip: country, label, the three probabilities, latest score and outlook-year median with band.
+- With confidence levels in the payload, Improving, Steady and Worsening each have three shades: the
+  full colour for High, lighter for Medium, lightest for Low. The legend is a table with a swatch and a
+  country count per label and level, then rows for Uncertain and No forecast. The tooltip adds the
+  level and the first missed check; the table adds the level and every missed check.
+- For an indicator with `rawDirection: lower_is_better`, the legend adds "Lower is better. Worsening
+  means the rate is forecast to rise."
+- Without confidence levels (payloads before 1.3.0) the map keeps one colour per label.
 - When `meta.projections.enabled` is false, the Outlook segment is disabled with the note "Forecasts
   are not available in this release" (it is not removed).
 - The picker shows in Outlook view only. The toolbar keeps one height, so the map does not move.
@@ -172,6 +179,8 @@ Acceptance criteria:
 - [ ] Switching between Scores and Outlook keeps the map position, zoom and selected country.
 - [ ] Selecting a country fades the others and changes neither its fill nor its white border. Borders keep one width at every zoom.
 - [ ] With u5mr picked, the legend counts add up to the number of countries drawn.
+- [ ] With confidence levels, the legend shows every shade on the map, and its counts add up to the number of countries drawn.
+- [ ] A payload without confidence levels shows one colour per label and no confidence text.
 - [ ] Uncertain countries are distinguishable from Steady countries in greyscale.
 - [ ] With projections disabled, the Outlook segment is visible, disabled and has the note.
 - [ ] The indicator picker is absent in Scores view, and the toolbar height is the same in both views.
@@ -189,6 +198,8 @@ Acceptance criteria:
 - The chart of a published forecast runs from 2 years before the latest score to the outlook year. The
   forecast years sit on a tinted area headed "Forecast", with the 80% band, the dashed median and the
   outlook-year score. The y axis spans at least 10 points, so a small change does not look large.
+- Under the chart, a tag gives the confidence level in words and the first check the forecast missed.
+  Uncertain has no tag.
 - An info button on the card opens a pop-over with the meaning of the label, the scores, the 80% range,
   the three chances, a chart of all years, the unit, the source and the About link.
 - The pillar trend chart drops forecast bands until pillar outlooks ship. The current pillar band is
@@ -200,6 +211,7 @@ Acceptance criteria:
 - [ ] The info pop-over sits beside its card where there is room, otherwise below or above the button, and always stays inside the frame.
 - [ ] For a country with a held-back indicator, that chart shows history only with a "Not forecast" tag, and its pop-over has the line "This indicator is not forecast", linking to the About section.
 - [ ] A published forecast's card names its forecast years and shows no chance, range or unit until the info button is pressed.
+- [ ] The card of a rated forecast shows its confidence level and first reason; its pop-over lists every reason and links to how confidence is rated.
 - [ ] The pillar trend chart draws no band.
 
 ### Explore
@@ -213,6 +225,7 @@ Acceptance criteria:
   when it has a forecast, else the first indicator with a forecast in display order.
 
 Acceptance criteria:
+- [ ] The outlook cell shows the confidence level and the first reason under the label chip.
 - [ ] Sorting the Outlook column ascending lists the largest expected declines first, with no-forecast rows last.
 
 ### Compare
@@ -224,17 +237,22 @@ Acceptance criteria:
   the About section.
 
 Acceptance criteria:
+- [ ] Each cell shows the confidence level and the first reason under the label chip.
 - [ ] With 5 countries selected at 400 px width, the table scrolls horizontally inside its container and the page does not.
 
 ### About: "How we forecast"
 
 - New section `forecasting`, placed after `missing-data`. Blocks: the model in four steps, the band
-  and how it is calibrated, what each label means, the publish test, the track record, what the
-  method cannot do.
+  and how it is calibrated, what each label means, how confidence is rated, the publish test, the
+  track record, what the method cannot do.
 - Visual: the interactive explainer (pick an example series, move the momentum value, show the band
   as built and calibrated), the label scale, and the per-indicator table from
   `meta.projections.indicators`.
-- Glossary adds Outlook, Outlook year, Forecast band, Calibration, Material change, Held back, Track
+- Confidence: a block and a visual with the checks, how often each level came true, and one published
+  forecast worked through. The example is the Improving or Worsening forecast that misses the most
+  checks, then the first by country name. All three read `meta.projections.confidence` and the
+  forecast file, and none shows for a release without confidence levels.
+- Glossary adds Outlook, Confidence, Outlook year, Forecast band, Calibration, Material change, Held back, Track
   record.
 - The `projections-off` decision and the "Why projections are off" detail block are replaced by
   method decisions written as system facts.
@@ -242,6 +260,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 - [ ] `npm run check:about` passes with the new section.
+- [ ] The confidence thresholds, results and example come from the published data; a changed threshold shows with no content edit.
 - [ ] Changing `likely_threshold` in settings and re-running changes the threshold shown in the About section with no content edit.
 
 ### States
