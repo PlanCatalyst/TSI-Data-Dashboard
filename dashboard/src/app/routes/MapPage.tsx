@@ -48,8 +48,6 @@ export function MapPage() {
   // Scores or Outlook. The map, its zoom and the selection live outside this
   // switch, so changing view only changes fills, legend and tooltip.
   const [view, setView] = useState<MapView>("scores");
-  // Indicator the panel opens at, set when a country is clicked in Outlook.
-  const [focusIndicator, setFocusIndicator] = useState<string | null>(null);
   const [drawnIso3, setDrawnIso3] = useState<string[]>([]);
 
   const enabled = meta ? outlooksAvailable(meta) : false;
@@ -62,7 +60,6 @@ export function MapPage() {
   const closePanel = () => {
     setSelectedIso3(null);
     setWantExpanded(false);
-    setFocusIndicator(null);
   };
 
   // Hooks before any early return.
@@ -125,10 +122,6 @@ export function MapPage() {
       return;
     }
     setSelectedIso3(c.iso3);
-    // Scroll the panel to the indicator only when this country has a forecast
-    // to show there. Without one the click selects the country, as in Scores.
-    const hasForecast = inOutlook && outlookClass(recordFor(c.iso3)) !== "none";
-    setFocusIndicator(hasForecast ? indicatorKey : null);
   };
 
   return (
@@ -143,27 +136,29 @@ export function MapPage() {
             { value: "outlook", label: "Outlook", disabled: !enabled },
           ]}
         />
-        <label className="field">
-          <span className="small">Indicator</span>
-          <select
-            value={indicatorKey ?? ""}
-            disabled={!inOutlook}
-            onChange={(e) => setSessionPick(e.target.value)}
-          >
-            {/* Only indicators with a published forecast: one without shows an empty map. */}
-            {meta.pillars.map((p) => {
-              const inds = pickable.filter((i) => i.pillar === p.key);
-              if (inds.length === 0) return null;
-              return (
-                <optgroup key={p.key} label={p.label}>
-                  {inds.map((i) => (
-                    <option key={i.key} value={i.key}>{i.label}</option>
-                  ))}
-                </optgroup>
-              );
-            })}
-          </select>
-        </label>
+        {/* The indicator only changes the outlook map, so Scores view does not show it. */}
+        {inOutlook && (
+          <label className="field">
+            <span className="small">Indicator</span>
+            <select
+              value={indicatorKey ?? ""}
+              onChange={(e) => setSessionPick(e.target.value)}
+            >
+              {/* Only indicators with a published forecast: one without shows an empty map. */}
+              {meta.pillars.map((p) => {
+                const inds = pickable.filter((i) => i.pillar === p.key);
+                if (inds.length === 0) return null;
+                return (
+                  <optgroup key={p.key} label={p.label}>
+                    {inds.map((i) => (
+                      <option key={i.key} value={i.key}>{i.label}</option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+            </select>
+          </label>
+        )}
         {!enabled && <p className="small map-toolbar-note">{DISABLED_COPY}.</p>}
       </div>
 
@@ -228,7 +223,7 @@ export function MapPage() {
           onClose={closePanel}
           expanded={panelExpanded}
           onToggleExpand={() => setWantExpanded((v) => !v)}
-          focusIndicator={focusIndicator}
+          outlookIndicator={inOutlook ? indicatorKey : null}
         />
       </div>
 

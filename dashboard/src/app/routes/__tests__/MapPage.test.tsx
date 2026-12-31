@@ -61,7 +61,7 @@ describe("Map outlook view", () => {
     expect(screen.getByRole("complementary", { name: "KEN detail" })).toBeInTheDocument();
 
     openOutlook();
-    await screen.findByText(/Expected change in score/);
+    await screen.findByText(/Forecast change in score/);
     expect(document.querySelector("svg g")).toBe(g);
     expect(g.getAttribute("transform")).toBe(zoomed);
     expect(pathFor("KEN")).toHaveClass("selected");
@@ -73,13 +73,32 @@ describe("Map outlook view", () => {
     expect(screen.getByRole("complementary", { name: "KEN detail" })).toBeInTheDocument();
   });
 
+  it("highlights the selected country by fading the others, and stops when the panel closes", async () => {
+    stubFetch("ok");
+    renderWithOutlooks(<MapPage />);
+    await mapDrawn();
+    expect(pathFor("UGA").style.opacity).toBe("1");
+
+    fireEvent.click(pathFor("KEN"));
+    await waitFor(() => expect(pathFor("KEN")).toHaveClass("selected"));
+    expect(pathFor("KEN").style.opacity).toBe("1");
+    // The selected country has the same white border as the rest.
+    expect(pathFor("KEN").style.stroke).toBe(pathFor("UGA").style.stroke);
+    expect(Number(pathFor("UGA").style.opacity)).toBeLessThan(1);
+    // Borders keep one width on screen, so a zoomed redraw cannot thicken them.
+    expect(pathFor("KEN")).toHaveAttribute("vector-effect", "non-scaling-stroke");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close country detail" }));
+    await waitFor(() => expect(pathFor("UGA").style.opacity).toBe("1"));
+  });
+
   it("with u5mr picked, the legend counts add up to the number of countries drawn", async () => {
     stubFetch("ok");
     renderWithOutlooks(<MapPage />);
     await mapDrawn();
     openOutlook();
     pick("u5mr");
-    await screen.findByText("Expected change in score, 2024 to 2027");
+    await screen.findByText("Forecast change in score, 2024 to 2027");
 
     const counts = {
       Improving: legendCount("Improving"),
@@ -101,7 +120,7 @@ describe("Map outlook view", () => {
     await mapDrawn();
     openOutlook();
     pick("u5mr");
-    await screen.findByText("Expected change in score, 2024 to 2027");
+    await screen.findByText("Forecast change in score, 2024 to 2027");
 
     const pattern = document.querySelector("svg pattern") as SVGPatternElement;
     expect(pattern).not.toBeNull();
@@ -134,56 +153,49 @@ describe("Map outlook view", () => {
     expect(projectionCalls()).toBe(0);
   });
 
-  it("opens the country panel at the picked indicator when a country is clicked in Outlook", async () => {
+  it("shows the picked indicator first in the country panel, and follows the picker", async () => {
     stubFetch("ok");
     renderWithOutlooks(<MapPage />);
     await mapDrawn();
     openOutlook();
     pick("u5mr");
-    await screen.findByText("Expected change in score, 2024 to 2027");
+    await screen.findByText("Forecast change in score, 2024 to 2027");
 
     fireEvent.click(pathFor("UGA"));
     const panel = await screen.findByRole("complementary", { name: "UGA detail" });
-    const chart = await waitFor(() => {
-      const el = panel.querySelector('[data-indicator="u5mr"]');
-      expect(el).not.toBeNull();
-      return el as HTMLElement;
-    });
-    expect(within(chart).getByText("Under-five mortality rate")).toBeVisible();
-    await waitFor(() => expect(Element.prototype.scrollIntoView).toHaveBeenCalled());
-    const contexts = (Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>).mock.contexts;
-    const scrolled = contexts[contexts.length - 1];
-    expect(scrolled).toBe(chart);
+    const outlook = within(panel).getByRole("region", { name: "Outlook" });
+    expect(within(outlook).getByText("Under-five mortality rate")).toBeVisible();
+
+    pick("uhc");
+    expect(within(outlook).queryByText("Under-five mortality rate")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Scores" }));
+    expect(within(panel).queryByRole("region", { name: "Outlook" })).toBeNull();
   });
 
-  it("scrolls only the panel, not the page, when the panel has its own scroll", async () => {
-    // jsdom has no layout: give the side panel a scroll area taller than its box.
-    const panelBox = (el: Element, tall: number, short: number) =>
-      el instanceof HTMLElement && el.classList.contains("detail-panel") ? tall : short;
-    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return panelBox(this, 3000, 0);
-    });
-    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return panelBox(this, 700, 0);
-    });
-    const scrollTo = vi.fn();
-    Element.prototype.scrollTo = scrollTo as unknown as typeof Element.prototype.scrollTo;
-    try {
-      stubFetch("ok");
-      renderWithOutlooks(<MapPage />);
-      await mapDrawn();
-      openOutlook();
-      pick("u5mr");
-      await screen.findByText("Expected change in score, 2024 to 2027");
+  it("starts the panel at the top for each new country and never scrolls the page", async () => {
+    stubFetch("ok");
+    renderWithOutlooks(<MapPage />);
+    await mapDrawn();
+    fireEvent.click(pathFor("KEN"));
+    const panel = await screen.findByRole("complementary", { name: "KEN detail" });
+    panel.scrollTop = 900;
 
-      fireEvent.click(pathFor("UGA"));
-      const panel = await screen.findByRole("complementary", { name: "UGA detail" });
-      await waitFor(() => expect(scrollTo).toHaveBeenCalled());
-      expect(scrollTo.mock.contexts[scrollTo.mock.contexts.length - 1]).toBe(panel);
-      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-    } finally {
-      vi.restoreAllMocks();
-    }
+    fireEvent.click(pathFor("SSD"));
+    await screen.findByRole("complementary", { name: "SSD detail" });
+    expect(panel.scrollTop).toBe(0);
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it("shows the indicator picker in Outlook only", async () => {
+    stubFetch("ok");
+    renderWithOutlooks(<MapPage />);
+    await mapDrawn();
+    expect(screen.queryByLabelText("Indicator")).toBeNull();
+    openOutlook();
+    expect(screen.getByLabelText("Indicator")).toBeVisible();
+    fireEvent.click(screen.getByRole("radio", { name: "Scores" }));
+    expect(screen.queryByLabelText("Indicator")).toBeNull();
   });
 
   it("lists only indicators with a published forecast in the picker", async () => {
@@ -209,7 +221,7 @@ describe("Map outlook view", () => {
     openOutlook();
 
     expect((screen.getByLabelText("Indicator") as HTMLSelectElement).value).toBe("u5mr");
-    await screen.findByText("Expected change in score, 2024 to 2027");
+    await screen.findByText("Forecast change in score, 2024 to 2027");
     await waitFor(() => expect(pathFor("KEN").style.fill).toBe("var(--o-better)"));
   });
 
@@ -224,32 +236,19 @@ describe("Map outlook view", () => {
     expect(projectionCalls()).toBe(0);
   });
 
-  it("selects a country with no forecast without scrolling the panel", async () => {
+  it("says there is no forecast when the country clicked has none", async () => {
     stubFetch("ok");
     renderWithOutlooks(<MapPage />);
     await mapDrawn();
     openOutlook();
     pick("u5mr");
-    await screen.findByText("Expected change in score, 2024 to 2027");
+    await screen.findByText("Forecast change in score, 2024 to 2027");
 
     // SSD has no usable u5mr series.
     fireEvent.click(pathFor("SSD"));
-    await screen.findByRole("complementary", { name: "SSD detail" });
+    const panel = await screen.findByRole("complementary", { name: "SSD detail" });
     expect(pathFor("SSD")).toHaveClass("selected");
-    await new Promise((r) => setTimeout(r, 50));
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
-  });
-
-  it("does not scroll the panel for a country clicked before forecasts load", async () => {
-    stubFetch("pending");
-    renderWithOutlooks(<MapPage />);
-    await mapDrawn();
-    openOutlook();
-
-    fireEvent.click(pathFor("KEN"));
-    await screen.findByRole("complementary", { name: "KEN detail" });
-    await new Promise((r) => setTimeout(r, 50));
-    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    expect(within(within(panel).getByRole("region", { name: "Outlook" })).getByText("No forecast.")).toBeVisible();
   });
 
   it("shows a retry when forecasts fail to load, and scores still render", async () => {
@@ -272,7 +271,7 @@ describe("Map outlook view", () => {
     expect(projectionCalls()).toBe(2);
     state.projections = "ok";
     fireEvent.click(within(again).getByRole("button", { name: "Retry" }));
-    await screen.findByText(/Expected change in score/);
+    await screen.findByText(/Forecast change in score/);
     expect(projectionCalls()).toBe(3);
   });
 
@@ -290,7 +289,7 @@ describe("Map outlook view", () => {
     await mapDrawn();
     openOutlook();
     pick("u5mr");
-    await screen.findByText("Expected change in score, 2024 to 2027");
+    await screen.findByText("Forecast change in score, 2024 to 2027");
 
     fireEvent.click(screen.getByRole("button", { name: "Show as table" }));
     const table = screen.getByRole("table");

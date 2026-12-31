@@ -155,28 +155,45 @@ Acceptance criteria:
 - Tooltip: country, label, the three probabilities, latest score and outlook-year median with band.
 - When `meta.projections.enabled` is false, the Outlook segment is disabled with the note "Forecasts
   are not available in this release" (it is not removed).
-- Clicking a country opens the same panel as Scores view, scrolled to the picked indicator when that
-  country has a forecast for it. Without one, the click selects the country and opens the panel at
-  the top, as in Scores view.
+- The picker shows in Outlook view only. The toolbar keeps one height, so the map does not move.
+- Clicking a country opens the same panel as Scores view, at the top. An Outlook section under the
+  country name shows the picked indicator's card and follows the picker. Nothing scrolls on its own.
+- The card is headed by its pillar and sub-domain. Pressing that path opens the sub-domain in the
+  breakdown and scrolls the panel to it, where the picked indicator's card is marked.
 - Outlook view always runs from the latest data year to the outlook year; the legend states that range.
 
 Acceptance criteria:
 - [ ] Switching between Scores and Outlook keeps the map position, zoom and selected country.
+- [ ] Selecting a country fades the others and changes neither its fill nor its white border. Borders keep one width at every zoom.
 - [ ] With u5mr picked, the legend counts add up to the number of countries drawn.
 - [ ] Uncertain countries are distinguishable from Steady countries in greyscale.
 - [ ] With projections disabled, the Outlook segment is visible, disabled and has the note.
+- [ ] The indicator picker is absent in Scores view, and the toolbar height is the same in both views.
+- [ ] Clicking a country in Outlook shows the picked indicator first, or says that there is no forecast and why.
+- [ ] Selecting another country returns the panel to the top.
+- [ ] The picked indicator's pillar and sub-domain are named above its card, and pressing them opens that place in the breakdown.
 
 ### Country panel
 
-- Each indicator mini chart draws the 80% band and dashed median to the outlook year, and an outlook
-  chip (label and the leading probability) beside the latest value.
+- The country name and overall score stay at the top of the panel while its content scrolls.
+- When a published indicator has no forecast for the country, its card says "No forecast" and why:
+  no data for this country, or not enough data.
+- Each indicator card shows the indicator name, its source, the latest score and its year, "Forecast
+  to" the outlook year with the outlook label, and a chart at about 70% of the card width.
+- The chart of a published forecast runs from 2 years before the latest score to the outlook year. The
+  forecast years sit on a tinted area headed "Forecast", with the 80% band, the dashed median and the
+  outlook-year score. The y axis spans at least 10 points, so a small change does not look large.
+- An info button on the card opens a pop-over with the meaning of the label, the scores, the 80% range,
+  the three chances, a chart of all years, the unit, the source and the About link.
 - The pillar trend chart drops forecast bands until pillar outlooks ship. The current pillar band is
   the mean of indicator bounds, which is not a valid band for a mean.
-- Explainer text changes from "95% uncertainty" and "eligible World Bank indicators" to the 80% band
-  wording, with a link to the About section.
+- An info button beside the pillar trend chart explains the dashed median and the 80% band, with a
+  link to the About section.
 
 Acceptance criteria:
-- [ ] For a country with a held-back indicator, that chart shows history only and the line "This indicator is not forecast", linking to the About section.
+- [ ] The info pop-over sits beside its card where there is room, otherwise below or above the button, and always stays inside the frame.
+- [ ] For a country with a held-back indicator, that chart shows history only with a "Not forecast" tag, and its pop-over has the line "This indicator is not forecast", linking to the About section.
+- [ ] A published forecast's card names its forecast years and shows no chance, range or unit until the info button is pressed.
 - [ ] The pillar trend chart draws no band.
 
 ### Explore

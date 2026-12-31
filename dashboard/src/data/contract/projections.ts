@@ -155,6 +155,41 @@ export function projectionsMatchMeta(meta: MetaPayload, payload: ProjectionsPayl
   return payload.pipelineRunId === meta.pipelineRunId;
 }
 
+/** Record for an indicator held back for every country, for use before projections.json loads. */
+export const HELD_BACK_RECORD: OutlookRecord = {
+  status: "held_back",
+  lastYear: null,
+  lastValue: null,
+  years: null,
+  value: null,
+  lo: null,
+  hi: null,
+  p: null,
+  outlook: null,
+};
+
+/** One sentence saying what the outlook label means for this country; null without a forecast. */
+export function outlookSentence(record: OutlookRecord | null | undefined, materialChange: number | null): string | null {
+  if (!isForecast(record) || record.lastYear === null) return null;
+  const year = record.years[record.years.length - 1];
+  const points = materialChange ?? 2;
+  switch (record.outlook) {
+    case "improving":
+      return `The ${year} score is likely to be at least ${points} points higher than in ${record.lastYear}.`;
+    case "worsening":
+      return `The ${year} score is likely to be at least ${points} points lower than in ${record.lastYear}.`;
+    case "steady":
+      return `The ${year} score is likely to be within ${points} points of the ${record.lastYear} score.`;
+    case "uncertain":
+      return `No outcome is likely enough to give the ${year} score a direction.`;
+  }
+}
+
+/** Whole-percent band level for text, or null when meta does not give one. */
+export function bandPercent(bandLevel: number | null | undefined): number | null {
+  return bandLevel == null ? null : Math.round(bandLevel * 100);
+}
+
 /** Whole percent for display: 0.7135 to "71%". */
 export function formatChance(chance: number): string {
   return `${Math.round(chance * 100)}%`;

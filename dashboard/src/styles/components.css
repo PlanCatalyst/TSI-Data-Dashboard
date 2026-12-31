@@ -19,7 +19,7 @@
 .fbar-sep { width: 1px; height: 18px; background: var(--n-200); margin: 0 var(--sp-1); flex-shrink: 0; }
 .fsearch { height: 32px; border: 1px solid var(--n-200); padding: 0 var(--sp-3); font: var(--t-small); color: var(--n-900); background: var(--n-0); border-radius: var(--radius); width: 100%; max-width: 320px; margin-left: auto; }
 .fsearch::placeholder { color: var(--n-400); }
-.fsearch:focus { outline: none; border-color: var(--pc-blue); box-shadow: var(--focus); }
+.fsearch:focus { outline: none; border-color: var(--focus-border); box-shadow: var(--focus); }
 @media (max-width: 480px) {
   .fbar { padding: var(--sp-2) var(--sp-4); }
   .fbar-sep { display: none; }
@@ -202,6 +202,8 @@
   background: var(--n-50);
 }
 .map-area-wrap .map-area { position: absolute; inset: 0; }
+.map-area .country { transition: opacity var(--dur-micro) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .map-area .country { transition: none; } }
 .detail-panel {
   flex: 0 0 auto;
   width: 380px;
@@ -288,7 +290,7 @@
 .btn--ghost[aria-pressed="true"] { background: var(--pc-blue-tint); color: var(--pc-blue-ink); }
 .btn--icon { width: 36px; padding: 0; }
 .btn--sm { min-height: 28px; padding: 0 var(--sp-3); font-size: 0.75rem; }
-.btn--sm.btn--icon { width: 28px; }
+.btn--sm.btn--icon { width: 28px; padding: 0; }
 .btn svg { width: 16px; height: 16px; display: block; }
 
 /* Wix embed: the host page's own button styling can leak in with higher
@@ -347,7 +349,9 @@
 .sec .eyebrow { color: var(--pc-slate); }
 
 /* Panel chrome */
-.panel-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); padding: var(--sp-4); border-bottom: var(--rule); align-items: start; }
+/* Sticks to the top of the panel, so the country name stays in view at any scroll position.
+   The -1px covers the gap that a fractional panel position leaves above it. */
+.panel-head { position: sticky; top: -1px; z-index: 1; background: var(--n-0); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-3); padding: var(--sp-4); border-bottom: var(--rule); align-items: start; }
 .panel-head .actions { display: flex; gap: var(--sp-1); }
 .panel-title { display: grid; gap: var(--sp-1); min-width: 0; }
 .panel-title .h1 { font: var(--t-h1); color: var(--n-900); overflow-wrap: anywhere; }
@@ -411,7 +415,7 @@
   min-height: 36px; padding: 0 var(--sp-2); border: var(--rule-strong); border-radius: var(--radius);
   background: var(--n-0); color: var(--n-900); font: var(--t-body); max-width: 100%;
 }
-.field select:focus-visible { outline: none; border-color: var(--pc-blue); box-shadow: var(--focus); }
+.field select:focus-visible { outline: none; border-color: var(--focus-border); box-shadow: var(--focus); }
 .field select:disabled { color: var(--n-400); background: var(--n-50); cursor: not-allowed; }
 .field input[type="range"] { width: 100%; accent-color: var(--pc-blue); min-height: 28px; }
 
@@ -468,7 +472,14 @@
 .dp-section .sec .eyebrow { color: var(--pc-slate); }
 .dp-section-actions { display: flex; gap: var(--sp-1); align-items: center; }
 .dp-breakdown { display: grid; }
-.dp-breakdown .disc:first-child { border-top: 0; }
+.dp-outlook { border: var(--rule); background: var(--n-50); }
+/* The indicator's pillar and sub-domain, above its card. Long names wrap. */
+.dp-path { width: 100%; min-height: 36px; justify-content: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); text-align: left; white-space: normal; background: var(--n-0); border-bottom: var(--rule); }
+.dp-path .stripe { width: 8px; height: 16px; flex: 0 0 auto; }
+.dp-path svg { margin-left: auto; flex: 0 0 auto; }
+.ind-row-dp:focus { outline: none; }
+/* Direct child only: the first sub-domain box inside a pillar keeps its top border. */
+.dp-breakdown > .disc:first-child { border-top: 0; }
 .sd-list { display: grid; gap: var(--sp-2); padding-bottom: var(--sp-4); }
 
 .trend-periods { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); }
@@ -476,7 +487,6 @@
 .trend-period--projected { color: var(--need-moderate-ink); }
 .trend-period-line { width: 18px; height: 2px; flex: 0 0 auto; background: var(--s-overall); }
 .trend-period--projected .trend-period-line { background: repeating-linear-gradient(90deg, var(--need-moderate-ink) 0 5px, transparent 5px 8px); }
-.projection-explainer { max-width: 62ch; margin: 0; color: var(--n-600); font: var(--t-small); }
 .chart-note { color: var(--n-600); font: var(--t-small); }
 
 .src-note { font: var(--t-small); color: var(--n-600); padding: var(--sp-3) var(--sp-4) var(--sp-4); border-top: var(--rule); }
@@ -484,7 +494,7 @@
 /* Expanded panel: on wide screens rows and chart sit side by side. */
 @media (min-width: 1024px) {
   .detail-panel.is-expanded .panel-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .detail-panel.is-expanded .dp-section--breakdown { grid-column: 1 / -1; }
+  .detail-panel.is-expanded .dp-section--wide { grid-column: 1 / -1; }
 }
 
 /* ── COLLAPSIBLE SUBDOMAINS ── */
@@ -498,12 +508,52 @@
 .sd-mini-fill { display: block; height: 100%; }
 .sd-val { font: var(--t-small); font-weight: 600; color: var(--n-900); min-width: 24px; text-align: right; font-variant-numeric: tabular-nums; }
 .sd-body { border-top: var(--rule); background: var(--n-50); }
-.ind-row-dp { padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-6); border-bottom: var(--rule); }
+.ind-row-dp { padding: var(--sp-3); border-bottom: var(--rule); }
 .ind-row-dp:last-child { border-bottom: none; }
 .ind-main { flex: 1; min-width: 0; }
 .ind-name { font: var(--t-small); font-weight: 500; color: var(--n-900); margin-bottom: 2px; }
-.ind-meta { font: var(--t-small); color: var(--n-600); }
-.ind-src { font: var(--t-small); color: var(--n-400); margin-top: 1px; }
+.ind-src { font: var(--t-small); color: var(--n-600); margin-top: 1px; }
+.ind-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--sp-2); }
+.ind-head .btn { flex: 0 0 auto; margin: -4px -6px 0 0; color: var(--n-600); }
+/* Score and tag on the left, chart on the right at about 70% of the width.
+   96px is the width of the widest tag ("Worsening"). */
+.ind-card { display: grid; grid-template-columns: minmax(96px, 3fr) minmax(0, 7fr); gap: var(--sp-2); align-items: start; margin-top: var(--sp-2); }
+.ind-score { font: var(--t-num-lg); font-variant-numeric: tabular-nums; }
+.ind-asof { font: var(--t-small); color: var(--n-600); margin-top: var(--sp-1); }
+.ind-empty { margin: 0; font: var(--t-small); color: var(--n-600); }
+.ind-empty strong { font-weight: 600; color: var(--n-900); }
+.ind-note { grid-column: 1 / -1; }
+
+/* Indicator chart: forecast years sit on a tinted area. Colour comes from the pillar. */
+.ind-chart { display: block; width: 100%; max-width: 300px; }
+.ind-chart text { font: 500 11px/1 var(--f-body); fill: var(--n-600); font-variant-numeric: tabular-nums; }
+/* The pop-over draws the chart about 1.2 times larger, so its labels start smaller. */
+.info-pop .ind-chart text { font-size: 9px; }
+.ind-chart .strong { font-weight: 600; fill: var(--n-900); }
+.ind-chart .grid { stroke: var(--n-200); stroke-width: 1; }
+.ind-chart .divider { stroke: var(--n-400); stroke-width: 1; }
+.ind-chart .outlook-area { opacity: 0.08; }
+.ind-chart .outlook-band { opacity: 0.28; }
+.ind-chart polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.ind-chart .outlook-median { stroke-dasharray: 5 3; }
+.ind-chart .outlook-end { fill: var(--n-0); stroke-width: 2; }
+
+/* Info pop-over: detail behind an "i" button. Drawn in <body>, placed by the component. */
+.info-pop {
+  position: fixed; z-index: var(--z-tooltip); box-sizing: border-box; max-width: calc(100vw - var(--sp-4)); overflow-y: auto;
+  display: grid; gap: var(--sp-3); padding: var(--sp-4); background: var(--n-0); border: var(--rule); box-shadow: var(--shadow-float);
+  font: var(--t-small); color: var(--n-800); animation: info-pop-in var(--dur-micro) var(--ease-out);
+}
+.info-pop:focus { outline: none; }
+.info-pop p { margin: 0; }
+.info-pop-title { font: var(--t-body); font-weight: 600; color: var(--n-900); }
+.info-pop-rows { display: grid; margin: 0; }
+.info-pop-rows > div { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-1) 0; border-top: var(--rule); }
+.info-pop-rows dt { color: var(--n-600); }
+.info-pop-rows dd { margin: 0; font-weight: 600; color: var(--n-900); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.info-pop-meta { color: var(--n-600); }
+@keyframes info-pop-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .info-pop { animation: none; } }
 .ind-right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; min-width: 80px; }
 .ind-val { font: var(--t-small); font-weight: 600; color: var(--n-900); font-variant-numeric: tabular-nums; }
 .ind-unit { font: var(--t-small); color: var(--n-600); text-align: right; }
@@ -556,10 +606,10 @@
 .disc.sd-block .disc-inner { padding: 0; }
 
 /* outlook: map start (owned by the map outlook view and country panel) */
-/* View switch and indicator picker above the map. The row is the same in both
-   views (the picker is disabled in Scores), so switching never moves the map. */
-.map-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--sp-3) var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--n-0); border-top: var(--rule); }
-.map-toolbar .field { flex: 0 1 320px; }
+/* View switch above the map, with the indicator picker beside it in Outlook. The
+   picker is no taller than the switch, so changing view never moves the map. */
+.map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); padding: var(--sp-3) var(--sp-4); background: var(--n-0); border-top: var(--rule); }
+.map-toolbar .field { flex: 1 1 140px; max-width: 420px; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--sp-2); }
 .map-toolbar .field select { width: 100%; }
 .map-toolbar-note { margin: 0; align-self: center; }
 /* Outlook legend keeps one width and a minimum height across loading, error
@@ -568,13 +618,10 @@
 .map-legend--outlook .state { padding: var(--sp-2) 0; gap: var(--sp-2); }
 .map-legend--outlook .state .h2 { font: var(--t-small); font-weight: 600; }
 .map-outlook-table { padding: var(--sp-4); background: var(--n-0); border-top: var(--rule); }
-/* Country panel: the outlook chip slot beside the latest value is reserved
-   while outlooks load, and the band note sits under each indicator chart.
-   The slot is 108px, the width of the widest label row ("Worsening"), so the
-   chance wraps under the label instead of running into the chart column. */
-.ind-outlook-chip { margin-top: var(--sp-1); min-height: 22px; }
-.ind-outlook-chip .chip { white-space: normal; flex-wrap: wrap; height: auto; min-height: 22px; row-gap: 0; padding-block: 3px; }
-.ind-outlook-note { margin: var(--sp-1) 0 0; font: var(--t-small); color: var(--n-600); line-height: 1.35; }
+/* Country panel: the forecast tag under the latest score. The slot is reserved
+   while outlooks load. Tighter than the table chip so "Worsening" fits the column. */
+.ind-outlook { display: grid; justify-items: start; gap: 2px; margin-top: var(--sp-3); min-height: 42px; font: var(--t-small); color: var(--n-600); }
+.ind-outlook .chip { gap: var(--sp-1); padding: 0 var(--sp-1); letter-spacing: 0.02em; }
 /* On a narrow map the indicator dropdown directly above names the indicator,
    so the legend drops its title and keeps the Scores legend's height. */
 @media (max-width: 480px) {

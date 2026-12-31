@@ -89,16 +89,20 @@
   --map-4: #0079C1; --map-5: #005D96; --map-6: #0B3D66;
   --map-null: #ECEFF2;  /* no data: neutral, never a band colour */
   --map-stroke: #FFFFFF;
-  --map-selected: var(--n-900);
 
   /* ---- Colour: outlook (indicator outlooks) ----
-     WHY: better uses the brand blue and worse the high-need orange, so the
-     direction reads before the legend does; steady is neutral. Uncertain is
-     a hatch of --o-hatch over --o-null, so it differs from Steady in
-     greyscale. Label text always sits beside the colour. */
+     WHY: blue, yellow-orange and red say improving, steady and worsening at a
+     glance, and grey is left for the two classes without a direction:
+     Uncertain and No forecast. Lightness also differs, so the classes
+     separate in greyscale and for colour-blind readers: worse is darkest
+     (luminance 0.09), then better (0.18), then steady (0.50), then no
+     forecast (0.86). Every pair of these is at least 1.6:1. Worse is darkest
+     to match the map, where darker means more need. Uncertain is a hatch of
+     --o-hatch over --o-null, told apart by its stripes. Label text always
+     sits beside the colour. */
   --o-better: #0079C1;  --o-better-tint: #E6F3FB;
-  --o-steady: #8A96A3;  --o-steady-tint: #EDF0F3;
-  --o-worse:  #D96F2A;  --o-worse-tint:  #FBEADF;
+  --o-steady: #F0B040;  --o-steady-tint: #FDF3DF;
+  --o-worse:  #A61B1B;  --o-worse-tint:  #FBE6E4;
   --o-hatch:  #A9B3BD;
   --o-null:   var(--map-null);
 
@@ -135,6 +139,7 @@
   --shadow-none: none;
   --shadow-float: 0 2px 8px rgba(22, 32, 42, 0.10);  /* tooltips, menus only */
   --focus: 0 0 0 2px var(--n-0), 0 0 0 4px var(--pc-blue);
+  --focus-border: var(--pc-blue);  /* border of a focused field */
 
   /* ---- Layers ---- */
   --z-map: 1; --z-overlay: 10; --z-panel: 20; --z-tooltip: 30; --z-nav: 40;
@@ -234,7 +239,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .btn--ghost:active { background: var(--n-200); }
 .btn--icon { width: 36px; padding: 0; }
 .btn--sm { min-height: 28px; padding: 0 var(--sp-3); font-size: 0.75rem; }
-.btn--sm.btn--icon { width: 28px; }
+.btn--sm.btn--icon { width: 28px; padding: 0; }
 /* WHY no green button: green is the brand's accent word colour. As a
    fill it fails contrast with white text (2.0:1). It appears only as
    the "positive" stripe and in the eyebrow accent. */
@@ -296,7 +301,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 
 /* ---- Panel chrome ---- */
 .panel { background: var(--n-0); border-left: var(--rule); display: grid; grid-template-rows: auto 1fr; min-width: 0; }
-.panel-head { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-3); padding: var(--sp-4); border-bottom: var(--rule); align-items: start; }
+.panel-head { position: sticky; top: -1px; z-index: 1; background: var(--n-0); display: grid; grid-template-columns: 1fr auto; gap: var(--sp-3); padding: var(--sp-4); border-bottom: var(--rule); align-items: start; }
 .panel-head .actions { display: flex; gap: var(--sp-1); }
 .panel-body { padding: var(--sp-4); display: grid; gap: var(--sp-6); align-content: start; }
 /* IMPL: .detail-panel header is currently a blue block with white text.
@@ -358,7 +363,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
   min-height: 36px; padding: 0 var(--sp-2); border: var(--rule-strong); border-radius: var(--radius);
   background: var(--n-0); color: var(--n-900); font: var(--t-body); max-width: 100%;
 }
-.field select:focus-visible { outline: none; border-color: var(--pc-blue); box-shadow: var(--focus); }
+.field select:focus-visible { outline: none; border-color: var(--focus-border); box-shadow: var(--focus); }
 .field select:disabled { color: var(--n-400); background: var(--n-50); cursor: not-allowed; }
 .field input[type="range"] { width: 100%; accent-color: var(--pc-blue); min-height: 28px; }
 
@@ -376,6 +381,9 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 }
 .disc-btn:hover { color: var(--pc-blue-ink); }
 .disc-btn:focus-visible { box-shadow: var(--focus); }
+.dp-path { width: 100%; min-height: 36px; justify-content: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); text-align: left; white-space: normal; background: var(--n-0); border-bottom: var(--rule); }
+.dp-path .stripe { width: 8px; height: 16px; flex: 0 0 auto; }
+.dp-path svg { margin-left: auto; flex: 0 0 auto; }
 .disc-label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
 .disc-label .stripe { width: 10px; height: 18px; display: block; flex: 0 0 auto; }
 .disc-meta { flex: 0 0 auto; color: var(--n-600); font: var(--t-small); }
@@ -413,6 +421,15 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .tip b { color: var(--n-0); font-weight: 600; }
 .tip .v { font-variant-numeric: tabular-nums; }
 
+/* ---- Info pop-over ---- */
+.info-pop { box-sizing: border-box; display: grid; gap: var(--sp-3); padding: var(--sp-4); background: var(--n-0); border: var(--rule); box-shadow: var(--shadow-float); font: var(--t-small); color: var(--n-800); }
+.info-pop p { margin: 0; }
+.info-pop-title { font: var(--t-body); font-weight: 600; color: var(--n-900); }
+.info-pop-rows { display: grid; margin: 0; }
+.info-pop-rows > div { display: flex; justify-content: space-between; gap: var(--sp-4); padding: var(--sp-1) 0; border-top: var(--rule); }
+.info-pop-rows dt { color: var(--n-600); }
+.info-pop-rows dd { margin: 0; font-weight: 600; color: var(--n-900); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
 /* ---- State cards ---- */
 .state { border: var(--rule); background: var(--n-0); padding: var(--sp-6); display: grid; gap: var(--sp-2); justify-items: start; }
 .state .h2 { color: var(--n-900); }
@@ -424,7 +441,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 /* ---- Input ---- */
 .input { height: 36px; border: var(--rule-strong); border-color: var(--n-200); padding: 0 var(--sp-3); font: var(--t-body); color: var(--n-900); background: var(--n-0); border-radius: var(--radius); width: 100%; max-width: 320px; }
 .input::placeholder { color: var(--n-400); }
-.input:focus { outline: none; border-color: var(--pc-blue); box-shadow: var(--focus); }
+.input:focus { outline: none; border-color: var(--focus-border); box-shadow: var(--focus); }
 
 /* =====================================================================
    4. MOTION PRIMITIVES
@@ -459,9 +476,9 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .draw.is-in path { animation: draw var(--dur-draw) var(--ease-out) forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 /* Map hover */
+svg:has(.is-selected) .country:not(.is-selected) { opacity: 0.2; }
 .country { fill: var(--map-2); stroke: var(--map-stroke); transition: fill var(--dur-micro) var(--ease-out); cursor: pointer; }
 .country:hover { fill: var(--map-4); }
-.country.is-selected { stroke: var(--map-selected); stroke-width: 1.5; }
 
 @media (prefers-reduced-motion: reduce) {
   .reveal, .reveal.is-in, .layout, .btn, .nav a, .nav a::after, .score-row, .country { transition: none !important; }
@@ -606,7 +623,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
     <div class="ds-grid">
       <div class="ds-cmp"><span class="cap">Shape: radius 0, 1px rule, no shadow</span><div class="frame"><span class="small">Card, panel, chip, button, input</span></div></div>
       <div class="ds-cmp"><span class="cap">Floating only: tooltip, menu</span><div class="frame" style="box-shadow:var(--shadow-float);border-color:transparent"><span class="small">--shadow-float, 2px 8px at 10%</span></div></div>
-      <div class="ds-cmp"><span class="cap">Focus ring, every interactive element</span><div class="frame"><button class="btn btn--secondary" style="box-shadow:var(--focus)">Focused</button></div></div>
+      <div class="ds-cmp"><span class="cap">Focus ring, every interactive element, keyboard use only</span><div class="frame"><button class="btn btn--secondary" style="box-shadow:var(--focus)">Focused</button></div></div>
     </div>
   </section>
 
@@ -625,7 +642,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
         <button class="btn" disabled>Loading</button>
       </div>
       <p class="ds-note"><b>Before you build a control.</b> Search the code for the same behaviour, then use or extend a component on this page. <code>npm run lint:components</code> checks every button in the app against <code>dashboard/scripts/component-registry.json</code>: a new button style fails CI until it has a specimen here and an entry in the registry. The registry also lists controls that exist but are not documented yet (<code>legacy</code>); that list only shrinks.</p>
-      <p class="ds-note">Primary is for the one action that moves the user forward on a view. Panel chrome uses ghost icon buttons. Hover darkens, press goes navy, focus shows the ring.</p>
+      <p class="ds-note">Primary is for the one action that moves the user forward on a view. Panel chrome uses ghost icon buttons. Hover darkens, press goes navy, keyboard focus shows the ring. A click never shows it.</p>
     </div>
 
     <div class="spec"><span class="label">Select field · one choice from a long list</span>
@@ -722,6 +739,19 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
       </div>
       <div class="spec"><span class="label">Tooltip</span>
         <div class="tip"><b>Brazil</b><span class="v">Overall 64.2 · Moderate need</span><span class="v" style="color:var(--n-400)">5 of 7 pillars scored · 2024</span></div>
+      </div>
+      <div class="spec"><span class="label">Info pop-over</span>
+        <button class="btn btn--ghost btn--icon btn--sm" aria-label="Details for ND-GAIN Vulnerability Index"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.25v4M8 4.5v.75" stroke-linecap="round"/></svg></button>
+        <div class="info-pop" style="width:320px;max-width:100%">
+          <div class="info-pop-title">ND-GAIN Vulnerability Index</div>
+          <p>The 2027 score is likely to be within 2 points of the 2024 score.</p>
+          <dl class="info-pop-rows"><div><dt>Score in 2024</dt><dd>97.3</dd></div><div><dt>Forecast for 2027</dt><dd>97.4</dd></div></dl>
+        </div>
+        <p class="ds-note">Detail behind a short summary: numbers, method, units and source. The card keeps only what a reader needs first. The pop-over sits beside its card and covers neither the card nor the site header; without room beside it, it goes below or above the button and scrolls. The pop-over opens on a press, takes focus, and closes on Escape, a second press, a press outside or a scroll. Use the tooltip for a value under the pointer, and a Disclosure for content that belongs in the page.</p>
+      </div>
+      <div class="spec"><span class="label">Path link</span>
+        <button class="btn btn--ghost btn--sm dp-path" style="max-width:340px"><i class="stripe" style="background:var(--pc-blue)" aria-hidden="true"></i><span>Healthcare / Nutrition</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M4 9l4 4 4-4"/></svg></button>
+        <p class="ds-note">Names where an item belongs when it is shown away from its place. A press opens that place further down the same panel, scrolls to it and marks the item. The down arrow says the target is below.</p>
       </div>
       <div class="spec"><span class="label">Disclosure · one drop-down motion everywhere</span>
         <div class="disc disc--lg" data-open="true" data-demo>
@@ -851,7 +881,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
       </div>
 
       <div class="ds-cmp">
-        <span class="cap">Map hover and selection · 200ms fill, outline on select</span>
+        <span class="cap">Map hover and selection · 200ms fill, other countries fade on select</span>
         <div class="frame">
           <svg class="sv" viewBox="0 0 300 120" aria-hidden="true">
             <path class="country" d="M10 20 L90 10 L120 50 L80 100 L20 90 Z"/>
@@ -859,7 +889,7 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
             <path class="country" d="M220 30 L290 25 L285 90 L230 95 Z"/>
           </svg>
         </div>
-        <p class="ds-note">No pulse, no glow. The selected country gets a dark outline and keeps it until deselected. <b>The choropleth itself is not rebuilt.</b> <code>WorldChoropleth.tsx</code> stays; it only reads its fills, stroke and hover duration from tokens. Everything around it (legend, tooltip, panel, nav) is what changes.</p>
+        <p class="ds-note">No pulse, no glow. The selected country keeps its colour and the same white border as the rest; every other country fades to 20% until it is deselected. Borders and the hatch keep one width on screen at every zoom. <b>The choropleth itself is not rebuilt.</b> <code>WorldChoropleth.tsx</code> stays; it only reads its fills, stroke and hover duration from tokens. Everything around it (legend, tooltip, panel, nav) is what changes.</p>
       </div>
 
       <div class="ds-cmp">

@@ -11,6 +11,8 @@ type Props = {
   iso3: string;
   years: number[];
   defaultOpen?: boolean;
+  /** Indicator picked on the outlook map; its card is marked. */
+  pickedIndicator?: string | null;
   /** Per-indicator outlooks keyed by indicator.key; absent when forecasts are off. */
   outlooks?: Record<string, MiniOutlook>;
   /** Optional §3.1 status per indicator.key for this country. */
@@ -29,6 +31,7 @@ export function SubdomainBlock({
   iso3,
   years,
   defaultOpen = false,
+  pickedIndicator = null,
   outlooks,
   indicatorStatus,
 }: Props) {
@@ -72,6 +75,7 @@ export function SubdomainBlock({
             series={timeseries[iso3]?.[ind.key] ?? years.map(() => null)}
             years={years}
             color={pillar.color}
+            picked={ind.key === pickedIndicator}
             outlook={outlooks?.[ind.key] ?? null}
             status={indicatorStatus?.[ind.key] ?? null}
           />

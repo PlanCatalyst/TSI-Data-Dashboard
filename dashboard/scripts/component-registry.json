@@ -24,6 +24,12 @@
         "score-row"
       ]
     },
+    "Path link": {
+      "specimen": "Path link",
+      "classes": [
+        "dp-path"
+      ]
+    },
     "Disclosure": {
       "specimen": "Disclosure · one drop-down motion everywhere",
       "classes": [

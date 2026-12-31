@@ -11,13 +11,13 @@ import {
   ABOUT_FORECASTING_ANCHOR,
   OUTLOOK_LOAD_ERROR_COPY,
   OUTLOOK_LOAD_ERROR_TITLE,
+  bandPercent,
   getOutlook,
   indicatorOutlookStatus,
 } from "../../data/contract/projections";
 import { useOutlooks } from "../../state/outlook-context";
-import { prefersReducedMotion } from "../../hooks/useMediaQuery";
 import { ErrorState } from "../states/ErrorState";
-import { bandPercent, type MiniOutlook } from "./IndicatorTrendMini";
+import { IndicatorTrendMini, type MiniOutlook } from "./IndicatorTrendMini";
 import {
   overallContext,
   pillarScoreContext,
@@ -26,12 +26,14 @@ import {
 import { SCORE_INTERPRETATION_NOTE_SHORT } from "../../content/data-notes";
 import { WhyLink } from "../scores/WhyLink";
 import { OVERALL_SERIES_KEY, seriesColor } from "../scores/series-color";
+import { prefersReducedMotion } from "../../hooks/useMediaQuery";
 import { useReveal } from "../../hooks/useReveal";
 import { DomainTrendsChart } from "./DomainTrendsChart";
 import { PanelHead } from "./PanelHead";
 import { ScoreRow } from "./ScoreRow";
 import { SubdomainBlock } from "./SubdomainBlock";
 import { Disclosure } from "../controls/Disclosure";
+import { InfoPopover } from "../controls/InfoPopover";
 
 type Props = {
   country: CountryPayload | null;
@@ -42,11 +44,8 @@ type Props = {
   /** When true, panel takes ~75% of the map+panel viewport (desktop). */
   expanded?: boolean;
   onToggleExpand?: () => void;
-  /**
-   * Indicator to open and scroll to, set when the panel is opened from the
-   * map's outlook view. Its pillar and sub-domain open on arrival.
-   */
-  focusIndicator?: string | null;
+  /** Indicator picked in the map's outlook view. Its card is shown first; null in Scores view. */
+  outlookIndicator?: string | null;
 };
 
 // Synthetic series head for the overall line. Not a contract pillar; the
@@ -66,7 +65,7 @@ export function MapDetailPanel({
   onClose,
   expanded = false,
   onToggleExpand,
-  focusIndicator = null,
+  outlookIndicator = null,
 }: Props) {
   const projectionsEnabled = Boolean(meta.projections.enabled);
   const outlooks = useOutlooks();
@@ -118,6 +117,7 @@ export function MapDetailPanel({
         record: getOutlook(data, country.iso3, ind.key),
         outlookYear: meta.projections.outlookYear ?? null,
         bandLevel: meta.projections.bandLevel ?? null,
+        materialChange: meta.projections.materialChange ?? null,
       };
     }
     return out;
@@ -147,32 +147,39 @@ export function MapDetailPanel({
     return focus ? [focus, overallSeries] : [overallSeries];
   }, [showAllSeries, openPillar, pillarSeries, overallSeries]);
 
-  // Opened from the map's outlook view: open the indicator's pillar and
-  // sub-domain, then bring its chart into view. Beside the map the panel has
-  // its own scroll, so only the panel moves and the map toolbar stays on
-  // screen. Stacked under the map (narrow screens) the page scrolls instead.
-  const focus = focusIndicator ? meta.indicators.find((i) => i.key === focusIndicator) ?? null : null;
-  const focusKey = focus && iso3 ? `${iso3}:${focus.key}` : "";
+  // The map's outlook indicator, shown first so nothing has to scroll into view.
+  const picked = outlookIndicator ? meta.indicators.find((i) => i.key === outlookIndicator) ?? null : null;
+  // Start at the top for each new country or indicator. Otherwise the panel
+  // keeps the last country's scroll position, with the name out of view.
   useEffect(() => {
-    if (!focusKey) return;
+    if (revealRef.current) revealRef.current.scrollTop = 0;
+  }, [iso3, outlookIndicator, revealRef]);
+
+  // The picked indicator's place in the breakdown. Its card above names the
+  // pillar and sub-domain; pressing that path opens and shows the place below.
+  const pickedPillar = meta.pillars.find((p) => p.key === picked?.pillar);
+  const pickedSubdomain = meta.subdomains.find((sd) => sd.key === picked?.subdomain);
+  const [shown, setShown] = useState<{ key: string; count: number } | null>(null);
+  const isShown = picked !== null && shown?.key === picked.key;
+  useEffect(() => {
     const panel = revealRef.current;
-    const el = panel?.querySelector(`[data-indicator="${focus?.key}"]`);
-    if (!panel || !el) return;
+    const card = shown && panel?.querySelector<HTMLElement>(`.dp-breakdown [data-indicator="${shown.key}"]`);
+    if (!panel || !card) return;
     const behavior = prefersReducedMotion() ? "auto" : "smooth";
+    // Beside the map only the panel scrolls, so the map stays put. Stacked
+    // under the map (narrow screens) the page is the only thing that scrolls.
     if (panel.scrollHeight > panel.clientHeight) {
-      // Layout offsets, not client rects: the reveal animation moves rows by
-      // --travel while it plays, and the target is where the row settles.
-      const pageTop = (n: HTMLElement | null) => {
-        let y = 0;
-        for (; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
-        return y;
-      };
-      panel.scrollTo?.({ top: pageTop(el as HTMLElement) - pageTop(panel), behavior });
+      const head = panel.querySelector<HTMLElement>(".panel-head")?.offsetHeight ?? 0;
+      // Stop at the sub-domain's heading when the card still fits below it.
+      const block = card.closest<HTMLElement>(".sd-block") ?? card;
+      const fits = card.getBoundingClientRect().bottom - block.getBoundingClientRect().top <= panel.clientHeight - head;
+      const offset = (fits ? block : card).getBoundingClientRect().top - panel.getBoundingClientRect().top;
+      panel.scrollTo?.({ top: panel.scrollTop + offset - head, behavior });
     } else {
-      el.scrollIntoView?.({ block: "start", behavior });
+      card.scrollIntoView?.({ block: "center", behavior });
     }
-    // focusKey changes exactly when the country or the focus indicator does.
-  }, [focusKey]);
+    card.focus({ preventScroll: true });
+  }, [shown, revealRef]);
 
   const panelClass = expanded ? "detail-panel is-expanded" : "detail-panel";
 
@@ -199,6 +206,10 @@ export function MapDetailPanel({
   const outlookYear = meta.projections.outlookYear ?? null;
   const focusPillar = openPillar ? meta.pillars.find((p) => p.key === openPillar) : undefined;
 
+  const loadError = projectionsEnabled && outlooks.state === "error" && (
+    <ErrorState title={OUTLOOK_LOAD_ERROR_TITLE} message={OUTLOOK_LOAD_ERROR_COPY} onRetry={outlooks.request} />
+  );
+
   return (
     <aside ref={revealRef} className={panelClass} aria-label={`${country.name} detail`}>
       <PanelHead
@@ -211,6 +222,44 @@ export function MapDetailPanel({
       />
 
       <div className="panel-body">
+        {picked && (
+          <section className="dp-section dp-section--wide" aria-label="Outlook" data-reveal="1">
+            <div className="sec">
+              <span className="eyebrow">Outlook</span>
+            </div>
+            {loadError}
+            <div className="dp-outlook">
+              {pickedPillar && pickedSubdomain && (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm dp-path"
+                  title="Show in the sub-domain breakdown"
+                  onClick={() => setShown((cur) => ({ key: picked.key, count: (cur?.count ?? 0) + 1 }))}
+                >
+                  <i className="stripe" style={{ background: seriesColor(pickedPillar.key) }} aria-hidden="true" />
+                  <span>
+                    {/* A pillar with one sub-domain can share its name; say it once. */}
+                    {pickedPillar.label === pickedSubdomain.label
+                      ? pickedPillar.label
+                      : `${pickedPillar.label} / ${pickedSubdomain.label}`}
+                  </span>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
+                    <path d="M8 3v10M4 9l4 4 4-4" />
+                  </svg>
+                </button>
+              )}
+              <IndicatorTrendMini
+                indicator={picked}
+                series={timeseries[country.iso3]?.[picked.key] ?? meta.years.map(() => null)}
+                years={meta.years}
+                color={seriesColor(picked.pillar)}
+                outlook={miniOutlooks?.[picked.key]}
+                status={country.indicatorStatus?.[picked.key]}
+              />
+            </div>
+          </section>
+        )}
+
         <section className="dp-section" aria-label="Pillar scores" data-reveal="1">
           <div className="score-rows">
             {meta.pillars.map((p) => (
@@ -227,7 +276,7 @@ export function MapDetailPanel({
           </div>
         </section>
 
-        <section className="dp-section" aria-label="Trend" data-reveal="2">
+        <section className="dp-section" aria-label="Trend" data-reveal="2" data-pop-anchor>
           <div className="sec">
             <span className="eyebrow">
               Trend{focusPillar ? `: ${focusPillar.label}` : ""}
@@ -241,6 +290,20 @@ export function MapDetailPanel({
               >
                 {showAllSeries ? "Focus" : "All pillars"}
               </button>
+              {projectionsEnabled && (
+                <InfoPopover label="About these charts" title="About these charts">
+                  <p>
+                    This chart shows observed scores only. The indicator charts below add a forecast
+                    {outlookYear != null ? ` to ${outlookYear}` : ""}.
+                  </p>
+                  <p>
+                    The dashed line is the median forecast. The shaded band is the range where
+                    {bandPct != null ? ` ${bandPct}% of` : " most"} past outcomes fell when the method was tested on
+                    earlier years.
+                  </p>
+                  <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we forecast" />
+                </InfoPopover>
+              )}
             </div>
           </div>
           <div className="trend-periods" aria-label="Chart data periods">
@@ -249,15 +312,6 @@ export function MapDetailPanel({
               Observed {firstYear} to {observedThrough}
             </span>
           </div>
-          {projectionsEnabled && (
-            <p className="projection-explainer">
-              This chart shows observed scores. On each indicator chart below, the dashed line is the median
-              forecast{outlookYear != null ? ` to ${outlookYear}` : ""} and the shaded band is the range where
-              {bandPct != null ? ` ${bandPct}% of` : " most"} past outcomes fell when the method was tested on
-              earlier years.{" "}
-              <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we forecast" />
-            </p>
-          )}
           <div className="draw" key={country.iso3}>
           <DomainTrendsChart years={allChartYears} series={chartSeries} />
           </div>
@@ -266,21 +320,19 @@ export function MapDetailPanel({
           )}
         </section>
 
-        <section className="dp-section dp-section--breakdown" aria-label="Sub-domain breakdown" data-reveal="3">
+        <section className="dp-section dp-section--wide" aria-label="Sub-domain breakdown" data-reveal="3">
           <div className="sec">
             <span className="eyebrow">Sub-domain breakdown</span>
           </div>
-          {projectionsEnabled && outlooks.state === "error" && (
-            <ErrorState title={OUTLOOK_LOAD_ERROR_TITLE} message={OUTLOOK_LOAD_ERROR_COPY} onRetry={outlooks.request} />
-          )}
+          {!picked && loadError}
           <div className="dp-breakdown">
             {meta.pillars.map((p) => {
               const sds = meta.subdomains.filter((sd) => sd.pillar === p.key);
               if (sds.length === 0) return null;
               return (
                 <Disclosure
-                  key={`${p.key}:${focusKey}`}
-                  defaultOpen={focus?.pillar === p.key}
+                  key={isShown && p.key === picked?.pillar ? `${p.key}:${shown?.count}` : p.key}
+                  defaultOpen={isShown && p.key === picked?.pillar}
                   as="div"
                   title={
                     <>
@@ -294,7 +346,8 @@ export function MapDetailPanel({
                     {sds.map((sd) => (
                       <SubdomainBlock
                         key={sd.key}
-                        defaultOpen={focus?.subdomain === sd.key}
+                        defaultOpen={isShown && sd.key === picked?.subdomain}
+                        pickedIndicator={picked?.key ?? null}
                         subdomain={sd}
                         pillar={{ ...p, color: seriesColor(p.key) }}
                         score={subdomainScores[sd.key] ?? null}
