@@ -34,7 +34,7 @@ const why = () => screen.queryByRole("link", { name: "Why?" })?.getAttribute("hr
 describe("Coverage link in a pillar row", () => {
   it("without any indicator, explains why the source has no value", () => {
     renderRow({ value: null, source: null });
-    expect(screen.getByText(/No indicators with data/)).toBeInTheDocument();
+    expect(screen.getByText(/No data for the indicators in this score/)).toBeInTheDocument();
     expect(why()).toBe("/about/no-source-value");
   });
 
