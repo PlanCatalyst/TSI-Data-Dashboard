@@ -108,6 +108,31 @@ describe("Deep links into the About page", () => {
     expect(last()).toEqual({ id: "oddity-regional-gaps", above: 2000 });
   });
 
+  it("still scrolls to a card that loads after the page has been unchanged for a while", async () => {
+    const near: Array<() => void> = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private cb: (entries: Array<{ isIntersecting: boolean; target: Element }>) => void) {}
+        observe(target: Element) {
+          near.push(() => this.cb([{ isIntersecting: true, target }]));
+        }
+        disconnect() {}
+      },
+    );
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      open("oddity-regional-gaps");
+      expect(last()?.id).toBe("odd-charts");
+      act(() => void vi.advanceTimersByTime(10_000));
+    } finally {
+      vi.useRealTimers();
+    }
+    act(() => near.forEach((show) => show()));
+    await screen.findByText("A regional line has gaps");
+    await waitFor(() => expect(last()?.id).toBe("oddity-regional-gaps"));
+  });
+
   it("opens the row of a decision", async () => {
     open("decision-small-populations");
     const row = await screen.findByRole("button", { name: /Rates in very small countries swing/ });

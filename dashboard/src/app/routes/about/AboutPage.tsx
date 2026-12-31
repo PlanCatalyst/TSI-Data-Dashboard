@@ -39,7 +39,8 @@ const SETTLE_MS = 4000;
  * come near the viewport, so one scroll would end at a position the target has
  * already left. Every change to the page checks the target again and corrects
  * the scroll only if it moved. It stops when the reader scrolls, presses a key
- * or clicks, or when nothing has changed for SETTLE_MS.
+ * or clicks, or when the target is in the page and nothing has changed for
+ * SETTLE_MS.
  */
 function useDeepLink(anchor: string | undefined, locationKey: string) {
   const { setExpanded } = useWiki();
@@ -68,7 +69,8 @@ function useDeepLink(anchor: string | undefined, locationKey: string) {
       const bottom = root.scrollHeight - window.innerHeight;
       landed = { el, top: el.getBoundingClientRect().top, cutShort: bottom > 0 && window.scrollY >= bottom - 1 };
       window.clearTimeout(settle);
-      settle = window.setTimeout(stop, SETTLE_MS);
+      // Until the target itself is in the page, keep waiting for it.
+      if (found) settle = window.setTimeout(stop, SETTLE_MS);
     };
 
     const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
