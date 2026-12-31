@@ -238,7 +238,8 @@ def run_forecasts(
             g = by_series.get((iso3, t.series_code)) if t.series_code else None
             obs_years = g["year"].tolist() if g is not None else []
             obs_values = g["value"].astype(float).tolist() if g is not None else []
-            obs_scores = (100.0 - g["score"].astype(float)).round(1).tolist() if g is not None else []
+            # Python's round, as the publisher uses; numpy's differs in the last digit on some scores.
+            obs_scores = [round(100.0 - float(s), 1) for s in g["score"]] if g is not None else []
             last_year = int(obs_years[-1]) if obs_years else None
             last_value = obs_scores[-1] if obs_scores else None
             reasons = _gate_and_horizon(obs_years, obs_values, end_year=last_observed,

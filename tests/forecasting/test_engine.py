@@ -170,6 +170,17 @@ def test_last_value_matches_published_history(base_run, scored):
         assert o.last_value == round(100.0 - float(row["score"].iloc[0]), 1)
 
 
+def test_last_value_rounds_the_way_the_publisher_does(countries, scored):
+    """100 - 0.35 is 99.7 with round(); numpy's rounding gives 99.6."""
+    iso3 = countries[2][0]
+    changed = scored.copy()
+    last = (changed["country_code"] == iso3) & (changed["series_code"] == "SH_DYN_MORT") & (changed["year"] == YEARS[-1])
+    assert last.sum() == 1
+    changed.loc[last, "score"] = 0.35
+    out = _run(changed).series[(iso3, "u5mr")]
+    assert out.last_value == round(100.0 - 0.35, 1)
+
+
 def _probabilities(run) -> str:
     return json.dumps(
         {f"{i}|{k}": o.p for (i, k), o in sorted(run.series.items())}, sort_keys=True
