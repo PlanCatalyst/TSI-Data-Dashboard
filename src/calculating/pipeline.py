@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -12,13 +13,16 @@ from src.calculating.mspi import append_mspi_rows, mspi_country_status
 from src.calculating.pillar_aggregate import compute_pillar_scores, compute_subdomain_scores
 from src.calculating.pillar_aggregate import compute_pillar_scores, compute_subdomain_scores
 from src.calculating.pillar_taxonomy import series_code_to_filename
+from src.clean.source_series import load_reviewed_series
 from src.utils.country_identity import resolve as _resolve_iso3
 
 # World Bank series used only as a join helper for SDG 2.a.2 (agoda) scoring.
 _GDP_SERIES_CODE = "NY.GDP.MKTP.CD"
 _GDP_CONSTANT_SERIES_CODE = "NY.GDP.MKTP.KD"
-_GDP_CONSTANT_ANCHOR_YEAR = 2022
 _AGODA_SERIES_CODE = "DC_TOF_AGRL"
+# Oldest GDP, in years before the price year, that is carried forward to it. The
+# same limit as the oldest last observation a forecast accepts.
+_MAX_PRICE_YEAR_GAP = 3
 
 # settings.yaml runtime.interim_data key for the World Bank country metadata
 # (lending type / IDS scope), and the sidecar the publisher reads.
@@ -47,57 +51,60 @@ def _load_interim_frames(paths: Iterable[Path]) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True, sort=False)
 
 
-def _rebased_gdp(df: pd.DataFrame) -> pd.DataFrame:
-    """GDP at every available year, expressed in anchor-year (2022) dollars.
+def _aid_price_year() -> int:
+    """The year whose dollars the aid series is in, read from its reviewed text.
 
-    Aid (DC_TOF_AGRL) is reported in constant 2022 dollars; GDP in current
-    dollars mixes price levels across years, so the ratio moved with
-    inflation rather than with the real aid share. This rebases GDP onto the
-    same constant-dollar basis: take the constant-dollar GDP series
-    (NY.GDP.MKTP.KD) for every year, scale it by the country's current-dollar
-    to constant-dollar ratio in the anchor year, so the anchor year matches
-    its own current-dollar GDP and every other year inherits the same price
-    basis. A country missing either series in the anchor year gets no rebased
-    GDP for any year (decided: income on a constant-dollar basis, 2026-11-03).
+    The source moves this year from time to time. The clean stage stops when
+    the text changes, so updating the reviewed text also moves the GDP basis.
     """
-    needed = {_GDP_SERIES_CODE, _GDP_CONSTANT_SERIES_CODE}
-    if "series_code" not in df.columns or not needed.issubset(set(df["series_code"].unique())):
-        return pd.DataFrame(columns=["country_code", "year", "_gdp"])
+    text = load_reviewed_series()[_AGODA_SERIES_CODE]["description"]
+    match = re.search(r"constant (\d{4})", text)
+    if match is None:
+        raise ValueError(f"{_AGODA_SERIES_CODE}: no price year in the reviewed text {text!r}")
+    return int(match.group(1))
 
-    kd = (
-        df.loc[df["series_code"] == _GDP_CONSTANT_SERIES_CODE, ["country_code", "year", "value"]]
+
+def _gdp_values(df: pd.DataFrame, series_code: str, name: str) -> pd.DataFrame:
+    return (
+        df.loc[df["series_code"] == series_code, ["country_code", "year", "value"]]
         .dropna(subset=["value"])
         .drop_duplicates(["country_code", "year"])
-        .rename(columns={"value": "_kd"})
-    )
-    anchor_kd = (
-        kd.loc[kd["year"] == _GDP_CONSTANT_ANCHOR_YEAR, ["country_code", "_kd"]]
-        .rename(columns={"_kd": "_kd_anchor"})
-    )
-    anchor_cd = (
-        df.loc[
-            (df["series_code"] == _GDP_SERIES_CODE) & (df["year"] == _GDP_CONSTANT_ANCHOR_YEAR),
-            ["country_code", "value"],
-        ]
-        .dropna(subset=["value"])
-        .drop_duplicates(["country_code"])
-        .rename(columns={"value": "_cd_anchor"})
+        .rename(columns={"value": name})
+        .astype({name: float})
     )
 
-    basis = kd.merge(anchor_kd, on="country_code", how="left").merge(
-        anchor_cd, on="country_code", how="left"
-    )
-    valid = (
-        basis["_kd_anchor"].notna()
-        & basis["_cd_anchor"].notna()
-        & (basis["_kd_anchor"].astype(float) > 0)
-    )
-    basis["_gdp"] = np.nan
-    basis.loc[valid, "_gdp"] = (
-        basis.loc[valid, "_kd"].astype(float)
-        / basis.loc[valid, "_kd_anchor"].astype(float)
-        * basis.loc[valid, "_cd_anchor"].astype(float)
-    )
+
+def _rebased_gdp(df: pd.DataFrame, price_year: int) -> pd.DataFrame:
+    """GDP at every available year, expressed in ``price_year`` dollars.
+
+    Aid (DC_TOF_AGRL) is reported in constant dollars of that year; GDP in
+    current dollars mixes price levels across years, so the ratio moved with
+    inflation rather than with the real aid share. This rebases GDP onto the
+    same constant-dollar basis: take the constant-dollar GDP series
+    (NY.GDP.MKTP.KD) for every year and scale it by the country's
+    current-dollar to constant-dollar ratio in the price year, so the price
+    year matches its own current-dollar GDP and every other year inherits the
+    same price basis.
+
+    A country with no GDP in the price year uses the ratio of its latest year
+    with both series, at most ``_MAX_PRICE_YEAR_GAP`` years earlier, multiplied
+    by US price growth from that year to the price year. Without such a year
+    the country gets no rebased GDP for any year.
+    """
+    kd = _gdp_values(df, _GDP_CONSTANT_SERIES_CODE, "_kd")
+    cd = _gdp_values(df, _GDP_SERIES_CODE, "_cd")
+
+    ratios = kd.merge(cd, on=["country_code", "year"])
+    ratios = ratios[(ratios["_kd"] > 0) & ratios["year"].between(price_year - _MAX_PRICE_YEAR_GAP, price_year)]
+    ratios["_ratio"] = ratios["_cd"] / ratios["_kd"]
+    us = ratios.loc[ratios["country_code"] == "USA"].set_index("year")["_ratio"]
+
+    latest = ratios.sort_values("year").drop_duplicates("country_code", keep="last")
+    growth = latest["year"].map(us.get(price_year, np.nan) / us).where(latest["year"] != price_year, 1.0)
+    latest = latest.assign(_ratio=latest["_ratio"] * growth)
+
+    basis = kd.merge(latest[["country_code", "_ratio"]], on="country_code")
+    basis["_gdp"] = basis["_kd"] * basis["_ratio"]
     return basis.loc[basis["_gdp"].notna(), ["country_code", "year", "_gdp"]]
 
 
@@ -106,14 +113,14 @@ def _apply_agoda_gdp_normalization(df: pd.DataFrame) -> pd.DataFrame:
 
     GoalRatioScorer(goal=0.02) expects the 2%-of-GDP target on a unitless ratio.
     Raw USD millions saturated every country to score 0 (issue #3). GDP is
-    rebased onto aid's constant 2022-dollar basis before dividing (see
+    rebased onto the constant-dollar basis of the aid series before dividing (see
     _rebased_gdp). Rows with no usable GDP for the country-year become NaN,
     never raw USD.
     """
     if "series_code" not in df.columns or _AGODA_SERIES_CODE not in df["series_code"].values:
         return df
 
-    gdp = _rebased_gdp(df)
+    gdp = _rebased_gdp(df, _aid_price_year())
     work = df.copy()
     agoda_mask = work["series_code"] == _AGODA_SERIES_CODE
     if gdp.empty:

@@ -24,12 +24,12 @@ worldbank: # name must match client_factory.py
     # Population density (people per sq. km of land area)
     # See: https://data.worldbank.org/indicator/EN.POP.DNST
     - { code: "EN.POP.DNST", alias: "population_density_per_sq_km" }
-    # GDP (current US$), the 2022 anchor value for rebasing SDG 2.a.2 ag
+    # GDP (current US$), whose price-year value rebases GDP for SDG 2.a.2 ag
     # flows to constant dollars before scoring (src/calculating/pipeline.py).
     # Not a dashboard indicator; rows are stripped in score_indicators before scoring.
     - { code: "NY.GDP.MKTP.CD", alias: "gdp_current_usd" }
     # GDP (constant 2015 US$), used with the anchor above to express a
-    # country's GDP in 2022 dollars at every year before dividing aid into it.
+    # country's GDP at every year in the dollars the aid series uses.
     # Not a dashboard indicator; rows are stripped in score_indicators before scoring.
     - { code: "NY.GDP.MKTP.KD", alias: "gdp_constant_usd" }
     # GDP per capita (current US$): mspi income component. Not NY.GDP.MKTP.CD.
