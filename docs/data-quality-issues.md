@@ -260,6 +260,11 @@ changes, so the two cannot differ again.
 change is -0.3 points. 35 move by 2 points or more and 11 by 5 or more. The
 largest are Burundi (59.0 to 75.4), Burkina Faso (70.8 to 61.6) and Timor-Leste
 (28.6 to 36.6): their dollar GDP moved differently from their real GDP between
-2022 and 2024. Syria has no 2024 GDP in the source, so it no longer has an
-`agoda` score or an agriculture pillar score in any year.
+2022 and 2024. Overall scores change for 61 countries: Burundi by +1.2 and every
+other country by less than 1 point.
+**Syria:** the source has no 2024 GDP for it, so it no longer has an `agoda` or
+agriculture pillar score in any year. Agriculture is a required pillar, so its
+overall score (46.4 before) is null too. No other country loses a score.
+**Status:** fixed, except that a fallback for a country with no GDP in the price
+year is not decided.
 **Tests:** `tests/calculating/test_agoda_normalization.py`.
