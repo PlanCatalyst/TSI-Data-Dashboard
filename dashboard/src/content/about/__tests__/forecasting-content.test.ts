@@ -22,11 +22,12 @@ describe("About section: How we forecast", () => {
     expect(resolveAnchor(ABOUT_FORECASTING_ANCHOR)?.section.id).toBe("forecasting");
   });
 
-  it("has the six method blocks", () => {
+  it("has the seven method blocks", () => {
     expect(forecasting.detail.map((b) => b.heading)).toEqual([
       "The model in four steps",
       "The band and how it is calibrated",
       "What each label means",
+      "How confidence is rated",
       "The publish test",
       "The track record",
       "What the method cannot do",
@@ -59,6 +60,17 @@ describe("Glossary and decisions for forecasting", () => {
     for (const t of ["Outlook", "Outlook year", "Forecast band", "Calibration", "Material change", "Held back", "Track record"]) {
       expect(terms).toContain(t);
     }
+  });
+
+  it("defines Confidence and links it to the block that explains it", () => {
+    expect(GLOSSARY.find((g) => g.term === "Confidence")?.section).toBe("forecast-confidence");
+  });
+
+  it("names every part of the publish test, the range test included", () => {
+    const test = forecasting.detail.find((b) => b.id === "forecast-test")!.body.join(" ");
+    expect(test).toMatch(/three/);
+    expect(test).toMatch(/range/);
+    expect(DECISIONS.find((d) => d.id === "forecast-publish-test")!.decision).toMatch(/three tests/);
   });
 
   it("has no projections-off decision and no section rests on it", () => {
