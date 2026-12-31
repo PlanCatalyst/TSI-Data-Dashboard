@@ -30,7 +30,7 @@ describe("pillarScoreContext with indicators that do not count toward the score"
     expect(pillarScoreContext(blank, "health", all, metaWithParts())).toMatchObject({
       value: 40,
       estimated: true,
-      coverage: { indicatorsWithData: 1, indicatorsTotal: 1, subdomainsWithData: 1, subdomainsTotal: 1 },
+      coverage: { indicatorsWithData: 1, indicatorsTotal: 1, subdomainsWithData: 1 },
     });
   });
 

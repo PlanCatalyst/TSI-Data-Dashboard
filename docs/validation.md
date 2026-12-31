@@ -10,7 +10,7 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 |---|---|
 | `.venv/bin/python -m pytest -q` | 312 passed; the 5 real-data tests skip without the scored CSVs, as in CI |
 | Real-data tests with `TSI_REAL_DATA_DIR` set | 5 passed at the 1,650,000-byte raw budget |
-| `npm test` | 31 files, 278 tests passed |
+| `npm test` | 32 files, 282 tests passed |
 | `npx tsc -b`, `npm run lint:tokens`, `npm run lint:components`, `npm run check:about`, `npm run build` | All pass |
 | `docker build --tag tsi-pipeline:ci .` | Pass |
 
@@ -78,7 +78,9 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 | About | Indicator names are the published names, and a comma inside a number does not cut them | `confidence-section.test.tsx` "are the published names", `short-label.test.ts` | Pass |
 | About | Every link target exists | `links.test.ts`, `npm run check:about` | Pass |
 | About | A link ends on its target when parts of the page load late, even after a pause of 10 seconds | `deep-link.test.tsx` "scrolls again when sections above the target grow", "still scrolls to a card that loads after", browser check 11 | Pass |
-| About | The text a link opens answers the question beside the link, and matches the scoring rule in effect | `links.test.ts` "Texts about the scoring rule", "Text a link lands on answers the question", `snapshot.test.ts` | Pass, except the socio-economic estimate under "Not done" |
+| About | The text a link opens answers the question beside the link, and matches the scoring rule in effect | `links.test.ts` "Texts about the scoring rule", "Text a link lands on answers the question", `snapshot.test.ts` | Pass |
+| Panel | An indicator marked `aggregate: false` has no part in a pillar score, its estimate, its coverage count or its year; a pillar whose only data is from such indicators has no score | `score-context.test.ts` "gives no score when they are the only ones with data", "leaves them out of an estimate and of its coverage", "leaves them out of the coverage and the year of a published score", browser check 8 | Pass |
+| Panel | A pillar whose counting indicators report in different years still has an estimate, marked as one | `score-context.test.ts` "still estimates a pillar whose values come from different years", browser check 8 | Pass |
 | About | A term has no "Read more" inside the section or block it leads to | `GlossaryTerm.test.tsx`, browser check 11 | Pass |
 | Panel | A blank that the macro index scope explains links to that explanation, for the index, its two debt parts and the pillar row | `indicator-status.test.ts`, `ScoreRow.test.tsx` "in a country the index does not cover", browser check 8 | Pass |
 
@@ -182,7 +184,7 @@ Items 7 to 11 ran on the dry run `20261230T000000Z-dryrun` (20 indicators publis
 7. Map shades, legend and tooltip.
    **Passes after 2 fixes.** Overweight in children under 5: High, Medium and Low counts are 1, 6, 5 for Improving, 26, 10, 14 for Steady and 23, 24, 4 for Worsening, with 33 Uncertain and 23 No forecast. The lower-is-better line shows. The tooltip for India has "Medium" and "range over 10 points". Ukraine reads "No overall score" in the tooltip and the panel, and the panel names gender equality as the missing pillar. Finding: at 390 px the legend covered the map and overflowed its box by 29 px. Fixed: at 860 px or narrower the legend is below the map. At 390 px the map is 390 x 281 px, the legend is 224 px tall and the page stays 390 px wide. At 768 px the map is 768 x 420 px in both views. Finding: the "Medium" and "Low" headers touched. Fixed with column padding.
 8. Country cards and pop-overs.
-   **Passes.** Belize, socio-economic index: Low, with 4 reasons in the pop-over and the link "How we rate confidence". Senegal, agriculture flows: Low, 3 reasons. Russia, overweight: High, no reason. Belize, tuberculosis: Uncertain, no level. Belize, drinking water: "No forecast", with a link to the reason. Canada, macro index, debt risk and non-concessional debt: out of scope, with a link to the explanation; income and fragility have scores.
+   **Passes.** Belize, socio-economic index: Low, with 4 reasons in the pop-over and the link "How we rate confidence". Senegal, agriculture flows: Low, 3 reasons. Russia, overweight: High, no reason. Belize, tuberculosis: Uncertain, no level. Belize, drinking water: "No forecast", with a link to the reason. Canada, macro index, debt risk and non-concessional debt: out of scope, with a link to the explanation; income and fragility have scores. Finding: 95 countries with no published socio-economic score showed an estimate made from the parts of the macro index, which do not count toward it. Fixed: Canada, Australia and Bulgaria read "No data" with a link to the reason. In the dry-run data one estimate is left, South Sudan, social infrastructure (~26), made from indicators that count.
 9. Explore and Compare tables.
    **Passes after 1 fix.** Explore has the level and reason under each outlook. Finding in Compare: the reason made a cell 333 px wide, so at 400 px it was cut off beside the indicator column. Fixed: the reason wraps under the level. With 3 countries (Belize, India, Senegal), the widest cell at 400 px is 205 px, the indicator column is 120 px and the container is 326 px. The page stays 400 px wide. At 1280 px the 3 countries fit without scrolling.
 10. About, how confidence is rated.
@@ -192,7 +194,6 @@ Items 7 to 11 ran on the dry run `20261230T000000Z-dryrun` (20 indicators publis
 
 ## Not done
 
-- 95 countries have no published socio-economic score, and the country panel shows an estimate with a ~ sign. The estimate averages the parts of the macro index, which are marked `aggregate: false` (`fallbackPillarValue` in `score-context.ts`). The About page says that such a country has no score.
 - With a country selected, a change of window width can leave the map empty until the page is loaded again (`WorldChoropleth.tsx`).
 - The new screens were not checked on a phone, and not every About link was checked on a full page load.
 

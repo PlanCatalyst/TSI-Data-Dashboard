@@ -3,7 +3,7 @@ import type {
   MetaPayload,
   TimeseriesPayload,
 } from "./types";
-import { corePillars, latestValue } from "./selectors";
+import { corePillars, groupIndicatorKeysByPillar, latestValue } from "./selectors";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Score interpretability helpers (Phase 1 — frontend only).
@@ -122,11 +122,20 @@ export type PillarScoreContext = {
   hasStatus: boolean;
 };
 
+/** The indicators that count toward a pillar score. Ones marked `aggregate: false` have a card and no part in it. */
 function pillarIndicatorKeys(meta: MetaPayload, pillarKey: string): string[] {
-  return meta.indicators.filter((i) => i.pillar === pillarKey).map((i) => i.key);
+  return groupIndicatorKeysByPillar(meta)[pillarKey] ?? [];
 }
 
-// Latest year index where ANY of the pillar's indicators reported a value.
+/** The same indicators, and every subdomain of the pillar, for the coverage counts. */
+function pillarMembers(meta: MetaPayload, pillarKey: string) {
+  const keys = new Set(pillarIndicatorKeys(meta, pillarKey));
+  const inds = meta.indicators.filter((i) => keys.has(i.key));
+  const sds = meta.subdomains.filter((s) => s.pillar === pillarKey);
+  return { inds, sds };
+}
+
+// Latest year index where ANY indicator that counts toward the pillar has a value.
 function latestYearIdxWithData(
   country: CountryPayload,
   pillarKey: string,
@@ -149,10 +158,9 @@ function coverageAtYear(
   meta: MetaPayload,
   yearIdx: number,
 ): Coverage {
-  const inds = meta.indicators.filter((i) => i.pillar === pillarKey);
+  const { inds, sds } = pillarMembers(meta, pillarKey);
   const ts = timeseries[country.iso3] ?? {};
   const indicatorsWithData = inds.filter((i) => (ts[i.key]?.[yearIdx] ?? null) != null).length;
-  const sds = meta.subdomains.filter((s) => s.pillar === pillarKey);
   const subdomainsWithData = sds.filter((sd) =>
     inds.filter((i) => i.subdomain === sd.key).some((i) => (ts[i.key]?.[yearIdx] ?? null) != null),
   ).length;
@@ -173,11 +181,10 @@ function coverageAllYears(
   timeseries: TimeseriesPayload,
   meta: MetaPayload,
 ): Coverage {
-  const inds = meta.indicators.filter((i) => i.pillar === pillarKey);
+  const { inds, sds } = pillarMembers(meta, pillarKey);
   const ts = timeseries[country.iso3] ?? {};
   const hasAny = (k: string) => latestValue(ts[k]) != null;
   const indicatorsWithData = inds.filter((i) => hasAny(i.key)).length;
-  const sds = meta.subdomains.filter((s) => s.pillar === pillarKey);
   const subdomainsWithData = sds.filter((sd) =>
     inds.filter((i) => i.subdomain === sd.key).some((i) => hasAny(i.key)),
   ).length;

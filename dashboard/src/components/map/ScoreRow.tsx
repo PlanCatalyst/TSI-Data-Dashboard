@@ -71,7 +71,7 @@ export function ScoreRow({ pillar, ctx, delta, firstYear, expanded, onToggle }: 
           <dl>
             <dt>Coverage</dt>
             <dd>
-              {ctx.coverage ? coverageText(ctx.coverage) : "No indicators with data"} {question && <WhyLink to={question} />}
+              {ctx.coverage ? coverageText(ctx.coverage) : "No data for the indicators in this score."} {question && <WhyLink to={question} />}
             </dd>
             <dt>Latest</dt>
             <dd>{ctx.coverage?.year != null ? ctx.coverage.year : ctx.coverage ? "All years" : "—"}</dd>
