@@ -10,7 +10,7 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 |---|---|
 | `.venv/bin/python -m pytest -q` | 312 passed; the 5 real-data tests skip without the scored CSVs, as in CI |
 | Real-data tests with `TSI_REAL_DATA_DIR` set | 5 passed at the 1,650,000-byte raw budget |
-| `npm test` | 16 files, 123 tests passed |
+| `npm test` | 31 files, 278 tests passed |
 | `npx tsc -b`, `npm run lint:tokens`, `npm run lint:components`, `npm run check:about`, `npm run build` | All pass |
 | `docker build --tag tsi-pipeline:ci .` | Pass |
 
@@ -64,6 +64,23 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 | Compare | With 5 countries at 400 px the table scrolls inside its container | `ComparePage.test.tsx` "scrolls inside its own container", "caps the sticky indicator column", browser checks 1 and 6 | Pass |
 | About | `npm run check:about` passes with the new section | `npm run check:about` | Pass |
 | About | Changing `likely_threshold` changes the shown threshold with no content edit | `forecasting-section.test.tsx` "shows the likely threshold from meta, and follows a change" | Pass |
+| Map | Each direction has one shade per confidence level; Uncertain and No forecast do not change | `confidence-surfaces.test.tsx` "fills each direction in the shade of its level", `map-contrast.test.ts` "gets lighter from High to Medium to Low confidence", browser check 7 | Pass |
+| Map | The legend shows every shade, and its counts add up to the countries drawn | `confidence-surfaces.test.tsx` "explains every shade in the legend", `confidence.test.ts` `legendConfidenceCounts`, browser check 7 | Pass |
+| Map | For an indicator where a lower number is better, the legend says what Worsening means | `confidence-surfaces.test.tsx` "says what Worsening means", "leaves that line out", browser check 7 | Pass |
+| Map | The tooltip has the level and the first missed check; the table has the level and every missed check | `confidence-surfaces.test.tsx` "shows the level and the first reason in the tooltip", "adds the level and every reason to the table", browser check 7 (tooltip) | Pass |
+| Map | The sea has its own colour, and the country borders and the No forecast fill stand out from it by at least 1.5:1 | `map-contrast.test.ts` "the sea has its own token", "stands out from the sea" | Pass |
+| Map | A country with no overall score says so and names the missing pillar | `PanelHead.test.tsx` "names the core pillar that is missing", "names every missing core pillar", browser check 7 | Pass |
+| Panel | A card has the level and the first missed check; its pop-over has every missed check and a link to how confidence is rated | `ConfidenceTag.test.tsx`, `confidence-surfaces.test.tsx` "writes the level and the first reason on the card", "gives every reason in the details", browser check 8 | Pass |
+| Panel | An Uncertain or unavailable forecast has no level | `ConfidenceTag.test.tsx` "is absent for Uncertain", `confidence-surfaces.test.tsx` "has no level on an Uncertain card", browser check 8 | Pass |
+| Explore, Compare | Each outlook has the level and the first missed check | `confidence-surfaces.test.tsx` "Explore shows the level", "Compare shows the level", browser check 9 | Pass |
+| All pages | A release without confidence levels keeps one colour per direction and shows no level | `confidence-surfaces.test.tsx` "keeps one colour per direction", `ConfidenceTag.test.tsx`, `confidence-section.test.tsx` "is left out for a release without confidence levels" | Pass |
+| About | The checks, their thresholds, how often each level came true and a worked example come from the payload | `confidence-section.test.tsx` "lists the checks", "shows how often each level came true", "works one example through", browser check 10 | Pass |
+| About | Indicator names are the published names, and a comma inside a number does not cut them | `confidence-section.test.tsx` "are the published names", `short-label.test.ts` | Pass |
+| About | Every link target exists | `links.test.ts`, `npm run check:about` | Pass |
+| About | A link ends on its target when parts of the page load late, even after a pause of 10 seconds | `deep-link.test.tsx` "scrolls again when sections above the target grow", "still scrolls to a card that loads after", browser check 11 | Pass |
+| About | The text a link opens answers the question beside the link, and matches the scoring rule in effect | `links.test.ts` "Texts about the scoring rule", "Text a link lands on answers the question", `snapshot.test.ts` | Pass, except the socio-economic estimate under "Not done" |
+| About | A term has no "Read more" inside the section or block it leads to | `GlossaryTerm.test.tsx`, browser check 11 | Pass |
+| Panel | A blank that the macro index scope explains links to that explanation, for the index, its two debt parts and the pillar row | `indicator-status.test.ts`, `ScoreRow.test.tsx` "in a country the index does not cover", browser check 8 | Pass |
 
 Further checks from the pipeline brief:
 
@@ -160,9 +177,25 @@ Run the dev server on port 5176 with the dry-run `meta.json` and `projections.js
    **Passes.** At 1024 px: 6 rows under 4 pillar headings, no "Not forecast" cell, and the line "26 indicators are not forecast in this release." with the link "How we test forecasts" to the About forecasting section, 8 px below the table. At 400 px: the table is 1,136 px wide in a 326 px container, the page stays 400 px wide, and the line wraps to 2 lines inside the page.
    **Re-check, passes.** 21 rows under 7 pillar headings, no "Not forecast" cell, and the line "11 indicators are not forecast in this release." At 1024 px the table is 1,307 px wide and scrolls in its 934 px container; the page stays 1,024 px wide. At 400 px the table is 1,139 px in a 326 px container and the page stays 400 px wide.
 
+Items 7 to 11 ran on the dry run `20261230T000000Z-dryrun` (20 indicators published), at 1280 x 860 unless stated.
+
+7. Map shades, legend and tooltip.
+   **Passes after 2 fixes.** Overweight in children under 5: High, Medium and Low counts are 1, 6, 5 for Improving, 26, 10, 14 for Steady and 23, 24, 4 for Worsening, with 33 Uncertain and 23 No forecast. The lower-is-better line shows. The tooltip for India has "Medium" and "range over 10 points". Ukraine reads "No overall score" in the tooltip and the panel, and the panel names gender equality as the missing pillar. Finding: at 390 px the legend covered the map and overflowed its box by 29 px. Fixed: at 860 px or narrower the legend is below the map. At 390 px the map is 390 x 281 px, the legend is 224 px tall and the page stays 390 px wide. At 768 px the map is 768 x 420 px in both views. Finding: the "Medium" and "Low" headers touched. Fixed with column padding.
+8. Country cards and pop-overs.
+   **Passes.** Belize, socio-economic index: Low, with 4 reasons in the pop-over and the link "How we rate confidence". Senegal, agriculture flows: Low, 3 reasons. Russia, overweight: High, no reason. Belize, tuberculosis: Uncertain, no level. Belize, drinking water: "No forecast", with a link to the reason. Canada, macro index, debt risk and non-concessional debt: out of scope, with a link to the explanation; income and fragility have scores.
+9. Explore and Compare tables.
+   **Passes after 1 fix.** Explore has the level and reason under each outlook. Finding in Compare: the reason made a cell 333 px wide, so at 400 px it was cut off beside the indicator column. Fixed: the reason wraps under the level. With 3 countries (Belize, India, Senegal), the widest cell at 400 px is 205 px, the indicator column is 120 px and the container is 326 px. The page stays 400 px wide. At 1280 px the 3 countries fit without scrolling.
+10. About, how confidence is rated.
+   **Passes after 1 fix.** The labels were right for 96% of High, 82% of Medium and 68% of Low forecasts. The worked example is Belize, macro index, which misses 4 of 4 checks. Maternal mortality reads "Held back: range test". At 390 px the page stays 390 px wide and wide tables scroll in their containers. Finding: the results table cut "Tuberculosis incidence per 100,000 population" to "per 100". Fixed.
+11. About links.
+   **Passes after 1 fix.** All 14 dashboard targets, 2 decisions, 1 card and the changed targets end 50 to 65 px from the top of the page when opened from the map. On a full page load, 7 targets were checked and end 50 or 64 px from the top. Finding: a card that took more than 4 seconds to load was never scrolled to. Fixed: the page waits until the target is there. The 7 terms that linked to their own block no longer show "Read more".
+
 ## Not done
 
+- 95 countries have no published socio-economic score, and the country panel shows an estimate with a ~ sign. The estimate averages the parts of the macro index, which are marked `aggregate: false` (`fallbackPillarValue` in `score-context.ts`). The About page says that such a country has no score.
+- With a country selected, a change of window width can leave the map empty until the page is loaded again (`WorldChoropleth.tsx`).
+- The new screens were not checked on a phone, and not every About link was checked on a full page load.
+
 - The forecast stage has not been timed on the production container size.
-- The frontend does not read `confidence` yet.
 - Pillar and overall outlooks (phase 2 in the spec).
 - The track record has no real value until the second refresh after release.
