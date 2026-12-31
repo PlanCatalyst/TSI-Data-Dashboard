@@ -118,6 +118,8 @@ export type PillarScoreContext = {
   band: NeedBand | null;
   // True when the value is a client-side fallback rather than a contract value.
   estimated: boolean;
+  /** An indicator of this pillar is out of scope or incomplete for the country (contract section 3.1). */
+  hasStatus: boolean;
 };
 
 function pillarIndicatorKeys(meta: MetaPayload, pillarKey: string): string[] {
@@ -213,6 +215,9 @@ export function pillarScoreContext(
   timeseries: TimeseriesPayload,
   meta: MetaPayload,
 ): PillarScoreContext {
+  const hasStatus = pillarIndicatorKeys(meta, pillarKey).some(
+    (k) => (country.indicatorStatus?.[k]?.status ?? "scored") !== "scored",
+  );
   const direct = country.scores[pillarKey] ?? null;
   if (direct != null) {
     const yi = latestYearIdxWithData(country, pillarKey, timeseries, meta);
@@ -224,12 +229,13 @@ export function pillarScoreContext(
       confidence: coverage ? confidenceLevel(coverage) : null,
       band: needBand(direct),
       estimated: false,
+      hasStatus,
     };
   }
 
   const fb = fallbackPillarValue(country, pillarKey, timeseries, meta);
   if (fb == null) {
-    return { value: null, source: null, coverage: null, confidence: null, band: null, estimated: false };
+    return { value: null, source: null, coverage: null, confidence: null, band: null, estimated: false, hasStatus };
   }
   const coverage = coverageAllYears(country, pillarKey, timeseries, meta);
   return {
@@ -239,6 +245,7 @@ export function pillarScoreContext(
     confidence: confidenceLevel(coverage),
     band: needBand(fb),
     estimated: true,
+    hasStatus,
   };
 }
 

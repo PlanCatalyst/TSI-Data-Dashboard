@@ -30,7 +30,7 @@ export const section: SectionContent = {
       id: "aid-income",
       heading: "Aid needs national income",
       body: [
-        "We score agriculture aid as a share of national income. Where a country had no income figure, we used to score the raw dollar amount against a percentage goal, and it always looked like a perfect score. Now we show no value instead.",
+        "We score agriculture aid as a share of national income. Where a country had no income figure, we used to score the raw dollar amount against a percentage goal, and it always looked like a perfect score. Now we show no value instead. We do not fill the gap from a second income source, because two methods in one ratio could not be compared between countries.",
       ],
     },
     {

@@ -37,7 +37,7 @@ export const section: SectionContent = {
       id: "latest",
       heading: "Latest year versus all years",
       body: [
-        "\"Latest\" is the most recent year with a value. When that year rests on few indicators, the score can look better or worse than the full picture, so the country panel shows how many indicators back it.",
+        "\"Latest\" is the most recent year with a value. When that year rests on few indicators, the score can look better or worse than the full picture. With few indicators, one source can move the whole average. That is why the country panel shows how many indicators back it.",
       ],
     },
     {

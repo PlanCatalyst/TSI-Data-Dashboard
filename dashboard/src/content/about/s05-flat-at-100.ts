@@ -22,8 +22,8 @@ export const section: SectionContent = {
       id: "the-soft-floor",
       heading: "The soft floor now in effect",
       body: [
-        "The soft floor keeps the benchmark as a score of 75 and spreads better countries between 75 and 100, down to the best value anywhere in the data. Ranking and trends above the benchmark are now visible, and nothing below the benchmark changes.",
-        "Switch the chart above to compare the retired rule against the soft floor now live. Both lines use the same source data.",
+        "A country at the benchmark scores 75. Better countries score between 75 and 100, and the best value on record scores 100, so the order and the trends of countries past the benchmark are visible. Worse countries score below 75, at three quarters of their score under the old rule.",
+        "The chart above shows the old rule and the soft floor on the same source data.",
       ],
     },
     {

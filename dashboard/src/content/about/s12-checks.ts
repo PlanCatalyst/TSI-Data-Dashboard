@@ -30,7 +30,7 @@ export const section: SectionContent = {
       id: "what-it-found",
       heading: "What the check found",
       body: [
-        "The independent check found no scoring errors. Five problems were in what got published: values shown with no valid source behind them, and valid values that were never published. All five are fixed, including the debt-risk index, which now requires all three input ratios and shows no score when one is missing.",
+        "The independent check found no scoring errors. It found five problems in what got published. Three showed scores that should have been blank or different: agriculture aid scored without national income, city-only rows scored as national, and debt risk scored from a partial input. Two left out valid values: a governance series for Andorra under an old country code, and one poverty survey wave. All five are fixed. Debt risk now requires all three input ratios and shows no score when one is missing.",
         "After the fixes, 97,038 of 97,038 expected values match, and no row is unaccounted for.",
       ],
     },

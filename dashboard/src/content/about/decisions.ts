@@ -27,7 +27,7 @@ export const DECISIONS: Decision[] = [
     id: "benchmark-rule",
     title: "Countries past the benchmark spread out, not all at 100",
     consideration: "Each indicator is scored against a benchmark. A country already past the benchmark had no gap left to measure, so every such country used to score 100 and tie.",
-    decision: "A country right at the benchmark sits near 75. Better countries spread upward from there, with the best country on record at 100. The tie is gone; only the single best performer sits at the top.",
+    decision: "A country right at the benchmark sits near 75. Better countries spread upward from there, with the best country on record at 100. Only countries at the best value on record score 100.",
     why: "The tie hid real improvement past the benchmark. We chose this over ranking every country against every other, since it keeps our benchmark framing while still showing differences between better performers.",
     date: "2026-11-03",
     status: "locked",
@@ -224,7 +224,7 @@ export const DECISIONS: Decision[] = [
   {
     id: "small-populations",
     title: "Rates in very small countries swing",
-    consideration: "With a population of a few thousand, a handful of cases moves a rate by hundreds per 100,000.",
+    consideration: "With a population of a few thousand, a handful of cases moves a rate by tens per 100,000.",
     decision: "We show it as published. We will not apply a minimum-population rule.",
     why: "The numbers are real. Hiding small countries would remove them from the picture rather than explain what is in it.",
     date: "2026-11-03",

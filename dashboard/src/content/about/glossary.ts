@@ -7,7 +7,7 @@ export const GLOSSARY: GlossaryEntry[] = [
     term: "Need",
     definition:
       "How much room a country has to improve on an indicator. A score near 100 means low need and a score near 0 means severe need, so higher scores mean lower need.",
-    section: "what-a-score-is",
+    section: "reading-a-score",
   },
   {
     id: "benchmark",

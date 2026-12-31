@@ -53,7 +53,7 @@ export const ODDITIES: Oddity[] = [
       "Everyone in Canada has electricity. Full coverage is the best value possible, and the best value on record scores 100, so the score cannot rise any further.",
     viz: { type: "series", iso3: "CAN", indicator: "elec" },
     decisionId: "benchmark-rule",
-    section: "the-soft-floor",
+    section: "family-gap",
     link: { to: "/map?country=CAN", label: "Open Canada on the map, then Social infrastructure" },
     caption: "Canada, electricity access score, all years",
   },
@@ -63,7 +63,7 @@ export const ODDITIES: Oddity[] = [
     kind: "data",
     symptom: "Palau's tuberculosis score moves by dozens of points from one year to the next.",
     cause:
-      "With a population of a few thousand, a handful of cases moves the rate by hundreds per 100,000. The numbers are real.",
+      "With a population of a few thousand, a handful of cases moves the rate by tens per 100,000. The numbers are real.",
     viz: { type: "series", iso3: "PLW", indicator: "tb" },
     decisionId: "small-populations",
     section: "decision-small-populations",

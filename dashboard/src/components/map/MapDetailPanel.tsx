@@ -5,6 +5,7 @@ import {
   basketSeries,
   computePillarTimeseries,
   computeSubdomainScores,
+  indicatorStatusOf,
   trendDelta,
 } from "../../data/contract/selectors";
 import {
@@ -255,7 +256,7 @@ export function MapDetailPanel({
                 years={meta.years}
                 color={seriesColor(picked.pillar)}
                 outlook={miniOutlooks?.[picked.key]}
-                status={country.indicatorStatus?.[picked.key]}
+                status={indicatorStatusOf(country, picked.key)}
               />
             </div>
           </section>
@@ -357,7 +358,7 @@ export function MapDetailPanel({
                         iso3={country.iso3}
                         years={meta.years}
                         outlooks={miniOutlooks}
-                        indicatorStatus={country.indicatorStatus}
+                        country={country}
                       />
                     ))}
                   </div>

@@ -13,7 +13,7 @@ export const section: SectionContent = {
       id: "use",
       heading: "Using the glossary",
       body: [
-        "Press a term to keep its definition open, then press \"Read more\" to go to the full explanation. The filter at the top of the contents also searches these terms.",
+        "Press a word with a dotted underline to keep its definition open. Where there is a fuller explanation, \"Read more\" opens it. The filter at the top of the contents also searches these terms.",
       ],
     },
   ],

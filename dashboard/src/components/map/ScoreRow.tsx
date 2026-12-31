@@ -32,8 +32,8 @@ export function TrendLabel({ delta, since }: { delta: number | null; since: numb
 }
 
 /** What the coverage line leaves unexplained, or null when every indicator has a value. */
-function coverageQuestion({ coverage, estimated }: PillarScoreContext): WhyTarget | null {
-  if (!coverage) return WHY_LINKS.noSourceValue;
+function coverageQuestion({ coverage, estimated, hasStatus }: PillarScoreContext): WhyTarget | null {
+  if (!coverage) return hasStatus ? WHY_LINKS.blankKinds : WHY_LINKS.noSourceValue;
   if (estimated) return WHY_LINKS.estimatedScore;
   return coverage.indicatorsWithData < coverage.indicatorsTotal ? WHY_LINKS.indicatorCount : null;
 }
