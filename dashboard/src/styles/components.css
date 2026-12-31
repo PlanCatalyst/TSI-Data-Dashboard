@@ -226,7 +226,7 @@
     height: auto;
     min-height: 0;
   }
-  .map-area-wrap { flex: 0 0 auto; height: min(55vw, 420px); }
+  .map-area-wrap { --map-h: min(55vw, 420px); flex: 0 0 auto; height: var(--map-h); }
   .detail-panel,
   .map-layout.panel-expanded .detail-panel {
     width: 100%;
@@ -238,7 +238,7 @@
   }
 }
 @media (max-width: 480px) {
-  .map-area-wrap { height: min(72vw, 360px); }
+  .map-area-wrap { --map-h: min(72vw, 360px); }
 }
 /* Legend (map overlay) */
 .legend { background: rgba(255, 255, 255, 0.94); border: var(--rule); padding: var(--sp-3); display: grid; gap: var(--sp-2); width: max-content; max-width: calc(100% - 2 * var(--sp-4)); }
@@ -248,9 +248,9 @@
 .legend-ramp { display: grid; gap: var(--sp-1); }
 /* Outlook legend with confidence levels: one row per direction, one swatch and count per level. */
 .legend-matrix { border-collapse: collapse; width: 100%; font: var(--t-small); color: var(--n-800); }
-.legend-matrix th { padding: 0 0 var(--sp-1); font-weight: 400; text-align: left; }
+.legend-matrix th { padding: 0 var(--sp-1) var(--sp-1) 0; font-weight: 400; text-align: left; }
 .legend-matrix thead th { color: var(--n-600); }
-.legend-matrix td { padding: 0 0 var(--sp-1); color: var(--n-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.legend-matrix td { padding: 0 var(--sp-1) var(--sp-1) 0; color: var(--n-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .legend-matrix td i { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: var(--sp-1); border: 1px solid rgba(22, 32, 42, 0.15); }
 .legend p { margin: 0; max-width: 24ch; }
 .legend-note { border-top: var(--rule); padding-top: var(--sp-2); }
@@ -639,11 +639,16 @@
 /* The confidence tag has its own row under the chart; the height is reserved while outlooks load. */
 .ind-conf { grid-column: 1 / -1; min-height: 18px; }
 .ind-outlook .chip { gap: var(--sp-1); padding: 0 var(--sp-1); letter-spacing: 0.02em; }
-/* On a narrow map the indicator dropdown directly above names the indicator,
-   so the legend drops its title and keeps the Scores legend's height. */
-@media (max-width: 480px) {
-  .map-legend--outlook { width: auto; max-width: 11rem; min-height: 0; }
+/* Where the panel sits under the map, the outlook legend does too: over a map
+   this small it would hide most countries. The map keeps its size and place.
+   The indicator dropdown directly above names the indicator, so no title. */
+@media (max-width: 860px) {
+  .map-area-wrap--outlook { height: auto; }
+  .map-area-wrap--outlook .map-area { position: relative; inset: auto; height: var(--map-h); }
+  .map-legend--outlook { position: static; width: auto; max-width: none; min-height: 14rem; padding: var(--sp-3) var(--sp-4); border: 0; border-top: var(--rule); background: var(--n-0); }
   .map-legend--outlook > .eyebrow { display: none; }
+  .map-legend--outlook p { max-width: none; }
+  .map-legend--outlook .legend-matrix, .map-legend--outlook .legend-ramp { max-width: 20rem; }
 }
 /* outlook: map end */
 

@@ -428,9 +428,9 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .legend .row i { width: 14px; height: 14px; display: block; border: 1px solid rgba(22,32,42,0.15); }
 /* Outlook legend with confidence levels: one row per direction, one swatch and count per level. */
 .legend-matrix { border-collapse: collapse; width: 100%; font: var(--t-small); color: var(--n-800); }
-.legend-matrix th { padding: 0 0 var(--sp-1); font-weight: 400; text-align: left; }
+.legend-matrix th { padding: 0 var(--sp-1) var(--sp-1) 0; font-weight: 400; text-align: left; }
 .legend-matrix thead th { color: var(--n-600); }
-.legend-matrix td { padding: 0 0 var(--sp-1); color: var(--n-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.legend-matrix td { padding: 0 var(--sp-1) var(--sp-1) 0; color: var(--n-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .legend-matrix td i { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: var(--sp-1); border: 1px solid rgba(22, 32, 42, 0.15); }
 /* IMPL: anchor inside .map-area-wrap with inset: auto auto 16px 16px;
    never an inline minWidth. On md and below it collapses to a

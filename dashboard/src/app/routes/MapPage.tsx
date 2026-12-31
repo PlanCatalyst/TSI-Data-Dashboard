@@ -175,7 +175,7 @@ export function MapPage() {
       </div>
 
       <div className={`map-layout${panelExpanded ? " panel-expanded" : ""}`}>
-        <div className="map-area-wrap">
+        <div className={`map-area-wrap${inOutlook ? " map-area-wrap--outlook" : ""}`}>
           <WorldChoropleth
             countries={countries}
             getScore={getScore}
