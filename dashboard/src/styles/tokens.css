@@ -57,21 +57,20 @@
   --map-4: #0079C1; --map-5: #005D96; --map-6: #0B3D66;
   --map-null: #ECEFF2;  /* no data: neutral, never a band colour */
   --map-stroke: #FFFFFF;
-  --map-selected: var(--n-900);
 
   /* ---- Colour: outlook (indicator outlooks) ----
-     WHY: better uses the brand blue and worse the high-need orange, so the
-     direction reads before the legend does; steady is neutral. Lightness
-     also differs, so the classes separate in greyscale and for colour-blind
-     readers: worse is darkest (luminance 0.09), then better (0.18), then
-     steady (0.32), then the hatch stripe (0.44) and no forecast (0.86).
-     Every pair of better, steady and worse is at least 1.6:1. Worse is
-     darkest to match the map, where darker means more need. Uncertain is a
-     hatch of --o-hatch over --o-null, so it differs from Steady by pattern
-     as well as lightness. Label text always sits beside the colour. */
+     WHY: blue, yellow-orange and red say improving, steady and worsening at a
+     glance, and grey is left for the two classes without a direction:
+     Uncertain and No forecast. Lightness also differs, so the classes
+     separate in greyscale and for colour-blind readers: worse is darkest
+     (luminance 0.09), then better (0.18), then steady (0.50), then no
+     forecast (0.86). Every pair of these is at least 1.6:1. Worse is darkest
+     to match the map, where darker means more need. Uncertain is a hatch of
+     --o-hatch over --o-null, told apart by its stripes. Label text always
+     sits beside the colour. */
   --o-better: #0079C1;  --o-better-tint: #E6F3FB;
-  --o-steady: #8F9BA8;  --o-steady-tint: #EDF0F3;
-  --o-worse:  #8A400F;  --o-worse-tint:  #FBEADF;
+  --o-steady: #F0B040;  --o-steady-tint: #FDF3DF;
+  --o-worse:  #A61B1B;  --o-worse-tint:  #FBE6E4;
   --o-hatch:  #A9B3BD;
   --o-null:   var(--map-null);
 
@@ -108,6 +107,7 @@
   --shadow-none: none;
   --shadow-float: 0 2px 8px rgba(22, 32, 42, 0.10);  /* tooltips, menus only */
   --focus: 0 0 0 2px var(--n-0), 0 0 0 4px var(--pc-blue);
+  --focus-border: var(--pc-blue);  /* border of a focused field */
 
   /* ---- Layers ---- */
   --z-map: 1; --z-overlay: 10; --z-panel: 20; --z-tooltip: 30; --z-nav: 40;

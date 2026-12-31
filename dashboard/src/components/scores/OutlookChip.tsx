@@ -13,9 +13,11 @@ import type { OutlookRecord } from "../../data/contract/types";
 
 type Props = {
   record: OutlookRecord | null | undefined;
+  /** False where the chance is one step away, as on the country panel cards. */
+  showChance?: boolean;
 };
 
-export function OutlookChip({ record }: Props) {
+export function OutlookChip({ record, showChance = true }: Props) {
   const cls = outlookClass(record);
 
   if (cls === "none") {
@@ -36,7 +38,8 @@ export function OutlookChip({ record }: Props) {
 
   return (
     <span className={`chip chip--${cls}`} aria-label={label} role="img">
-      {OUTLOOK_TEXT[cls]} <span className="chip__chance">{chanceText}</span>
+      {OUTLOOK_TEXT[cls]}
+      {showChance && <> <span className="chip__chance">{chanceText}</span></>}
     </span>
   );
 }

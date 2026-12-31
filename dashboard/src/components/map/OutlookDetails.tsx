@@ -3,12 +3,12 @@
 import {
   OUTLOOK_TEXT,
   UX_UNAVAILABLE_COPY,
+  bandPercent,
   formatChance,
   outlookClass,
 } from "../../data/contract/projections";
 import type { CountryPayload, MetaPayload, OutlookRecord } from "../../data/contract/types";
 import { ShowAsTable } from "../../app/routes/about/ShowAsTable";
-import { bandPercent } from "./IndicatorTrendMini";
 
 /** The outlook-year median and band of a forecast record, or null without one. */
 function outlookEnd(record: OutlookRecord | null): { year: number; value: number; lo: number; hi: number } | null {

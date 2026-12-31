@@ -22,8 +22,12 @@ const WORLD_ATLAS_URL = "/geo/countries-110m.json";
 // (lower need). Flipping to darker = higher need is an open question for the
 // client (requirements v2, section 7); only the token order changes if so.
 const NO_DATA_FILL = "var(--map-null)";
-const SELECTED_STROKE = "var(--pc-blue)";
 const DEFAULT_STROKE = "var(--map-stroke)";
+/** Opacity of every other country while one is selected. */
+const FADED = 0.2;
+
+/** The hatch turned 45 degrees, scaled against the zoom so its stripes keep one width on screen. */
+const hatchTransform = (k: number) => `rotate(45) scale(${1 / k})`;
 
 // Five-bucket sequential ramp; keep order high to low.
 export const MAP_COLOR_STOPS = [
@@ -266,11 +270,7 @@ export function WorldChoropleth({
       ])
       .on("zoom", (ev) => {
         g.attr("transform", ev.transform.toString());
-        // Keep stroke widths visually constant while zooming.
-        g.selectAll<SVGPathElement, CountryFeature>("path.country")
-          .attr("stroke-width", 0.5 / ev.transform.k);
-        g.selectAll<SVGPathElement, CountryFeature>("path.country.selected")
-          .attr("stroke-width", 2 / ev.transform.k);
+        svg.select("pattern").attr("patternTransform", hatchTransform(ev.transform.k));
       });
     zoomRef.current = zoom;
     svg.call(zoom);
@@ -294,7 +294,9 @@ export function WorldChoropleth({
       .attr("data-iso3", (d) => byNumericId.get(Number(d.id))?.iso3 ?? null)
       .attr("d", (d) => path(d as d3.GeoPermissibleObjects) ?? "")
       .style("stroke", DEFAULT_STROKE)
-      .attr("stroke-width", 0.5)
+      .attr("stroke-width", 1)
+      // Borders keep their width on screen at every zoom, also after a redraw.
+      .attr("vector-effect", "non-scaling-stroke")
       .style("cursor", (d) => (byNumericId.has(Number(d.id)) ? "pointer" : "default"))
       .style("fill", (d) => {
         const c = byNumericId.get(Number(d.id));
@@ -302,16 +304,17 @@ export function WorldChoropleth({
         return getFill ? getFill(c, hatchUrl) : mapColor(getScore(c));
       });
 
-    merged.classed("selected", (d) => {
-      const c = byNumericId.get(Number(d.id));
-      return !!c && c.iso3 === selectedIso3;
-    });
+    // Highlight by fading the rest, so the selected country keeps the fill that
+    // carries its score or outlook. It keeps the same white border as the rest: a
+    // coloured outline covers the fill of small islands. Nothing fades when it has no shape here.
+    const isSelected = (d: CountryFeature) =>
+      selectedIso3 !== null && byNumericId.get(Number(d.id))?.iso3 === selectedIso3;
+    const hasSelection = features.some(isSelected);
     merged
-      .filter(function () {
-        return d3.select(this).classed("selected");
-      })
-      .style("stroke", SELECTED_STROKE)
-      .attr("stroke-width", 2);
+      .classed("selected", isSelected)
+      .style("opacity", (d) => (hasSelection && !isSelected(d) ? FADED : 1));
+    // Drawn last, so no neighbour covers part of its border.
+    merged.filter(isSelected).raise();
 
     merged
       .on("mousemove", function (ev: MouseEvent, d) {
@@ -407,7 +410,7 @@ export function WorldChoropleth({
         aria-label={ariaLabel}
       >
         <defs>
-          <pattern id={hatchId} width={5} height={5} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <pattern id={hatchId} width={5} height={5} patternUnits="userSpaceOnUse" patternTransform={hatchTransform(1)}>
             <rect width={5} height={5} style={{ fill: "var(--o-null)" }} />
             <rect width={1.6} height={5} style={{ fill: "var(--o-hatch)" }} />
           </pattern>

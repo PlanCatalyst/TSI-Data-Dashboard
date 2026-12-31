@@ -281,7 +281,7 @@ export function ExplorePage() {
                         <OutlookCells
                           status={surface.status}
                           record={outlookRecord(c.iso3)}
-                          changeTitle={`Expected change in score, ${outlookYears ?? "to the outlook year"}`}
+                          changeTitle={`Forecast change in score, ${outlookYears ?? "to the outlook year"}`}
                         />
                       )}
                       <td>

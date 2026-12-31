@@ -166,7 +166,7 @@ export const LABEL_SCALE: { id: string; outlook: OutlookClass; chip: string; rul
 /** Copy for the interactive explainer and the per-indicator table. */
 export const FORECAST_VISUAL_COPY = {
   explainerLead:
-    "Pick an example series and move the momentum. The dashed line is the forecast median. The shaded range is the band, as the model gives it or after calibration. The grey strip is the steady range around the latest score.",
+    "Pick an example series and move the momentum. The dashed line is the forecast median. The shaded range is the band, as the model gives it or after calibration. The pale orange strip is the steady range around the latest score.",
   illustrative:
     "Illustrative series made up for this example. Its widening factor is also an example. The real factor is set for each indicator at each update.",
   tableLead:

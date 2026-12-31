@@ -25,6 +25,10 @@ a { color: var(--pc-blue-ink); }
 .num, .score-value, td.num { font-variant-numeric: tabular-nums; }
 
 :focus-visible { outline: none; box-shadow: var(--focus); }
+/* The ring is for keyboard use. Browsers also match :focus-visible after some
+   mouse clicks (a select, a text field), so input-mode.ts marks pointer use
+   and both focus tokens go neutral until Tab or an arrow key is pressed. */
+:root[data-input="pointer"] { --focus: 0 0 0 0 transparent; --focus-border: var(--n-400); }
 
 .app-shell {
   min-height: 100vh;

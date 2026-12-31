@@ -33,7 +33,7 @@ export function OutlookLegend({ meta, indicator, state, counts, onRetry }: Props
     body = (
       <>
         <p className="small">
-          Expected change in score, {meta.projections.lastObservedYear} to {meta.projections.outlookYear}
+          Forecast change in score, {meta.projections.lastObservedYear} to {meta.projections.outlookYear}
         </p>
         <div className="legend-ramp">
           {OUTLOOK_CLASSES.map((cls) => (
