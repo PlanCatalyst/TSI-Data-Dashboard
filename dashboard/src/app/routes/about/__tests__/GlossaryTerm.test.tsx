@@ -23,6 +23,21 @@ describe("Inline glossary term", () => {
     expect(more()).toBeNull();
   });
 
+  it("leaves out Read more inside the detail block it leads to", () => {
+    render(
+      <MemoryRouter>
+        <section id="forecasting" data-wiki-section="forecasting">
+          <div id="forecast-test">
+            <GlossaryTerm id="held-back" />
+          </div>
+        </section>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("tooltip")).toBeInTheDocument();
+    expect(more()).toBeNull();
+  });
+
   it("links from any other section", () => {
     openTerm("benchmark", "reading-a-score");
     expect(more()).toBe("/about/scoring");

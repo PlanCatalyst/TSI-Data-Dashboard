@@ -12,7 +12,7 @@ function renderRow(ctx: Partial<PillarScoreContext>) {
     <MemoryRouter>
       <ScoreRow
         pillar={pillar}
-        ctx={{ value: 60, source: "latest", coverage: null, confidence: null, band: null, estimated: false, ...ctx }}
+        ctx={{ value: 60, source: "latest", coverage: null, confidence: null, band: null, estimated: false, hasStatus: false, ...ctx }}
         delta={null}
         firstYear={1990}
         expanded
@@ -36,6 +36,11 @@ describe("Coverage link in a pillar row", () => {
     renderRow({ value: null, source: null });
     expect(screen.getByText(/No indicators with data/)).toBeInTheDocument();
     expect(why()).toBe("/about/no-source-value");
+  });
+
+  it("without any indicator in a country the index does not cover, explains the two kinds of blank", () => {
+    renderRow({ value: null, source: null, hasStatus: true });
+    expect(why()).toBe("/about/blank-kinds");
   });
 
   it("with some indicators missing, explains the n of m count", () => {

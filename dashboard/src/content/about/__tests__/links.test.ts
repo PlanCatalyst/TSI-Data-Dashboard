@@ -62,7 +62,9 @@ describe("Texts about the scoring rule", () => {
     ...SECTIONS.flatMap((s) => [...s.answer, ...s.detail.flatMap((b) => b.body)]),
     ...GLOSSARY.map((g) => g.definition),
     ...ODDITIES.flatMap((o) => [o.symptom, o.cause]),
+    ...DECISIONS.flatMap((d) => [d.consideration, d.decision, d.why]),
   ];
+  const block = (id: string) => SECTIONS.flatMap((s) => s.detail).find((b) => b.id === id)!.body.join(" ");
 
   it("no longer say that every country past the benchmark scores 100", () => {
     for (const t of all) {
@@ -73,5 +75,41 @@ describe("Texts about the scoring rule", () => {
 
   it("keep the number of formulas and indicators in step with the methodology", () => {
     for (const t of all) expect(t).not.toMatch(/five formulas|dashboard has 28/);
+  });
+
+  it("say what the soft floor did to scores on both sides of the benchmark", () => {
+    for (const t of all) expect(t).not.toMatch(/nothing below the benchmark changes|only the single best performer/);
+    expect(block("the-soft-floor")).toMatch(/three quarters of their score under the old rule/);
+  });
+
+  it("do not describe controls the page does not have", () => {
+    for (const t of all) expect(t).not.toMatch(/Switch the chart above|Press a term/);
+  });
+
+  it("give the size of a swing in a small country that the data shows", () => {
+    for (const t of all) expect(t).not.toMatch(/hundreds per 100,000/);
+  });
+});
+
+describe("Text a link lands on answers the question that led there", () => {
+  const block = (id: string) => SECTIONS.flatMap((s) => s.detail).find((b) => b.id === id)!.body.join(" ");
+
+  it("names each of the five problems the independent check found", () => {
+    for (const name of [/without national income/, /city-only/, /Andorra/, /survey wave/, /debt[- ]risk/])
+      expect(block("what-it-found")).toMatch(name);
+  });
+
+  it("says why few indicators can mislead, and why some are missing", () => {
+    expect(block("latest")).toMatch(/one source can move the whole average/);
+    expect(block("n-of-m")).toMatch(/publish later than others/);
+  });
+
+  it("says why no second income source fills the gap", () => {
+    expect(block("aid-income")).toMatch(/second income source/);
+  });
+
+  it("sends the need term to the definition of need, and full coverage to its scoring rule", () => {
+    expect(GLOSSARY.find((g) => g.id === "need")?.section).toBe("reading-a-score");
+    expect(ODDITIES.find((o) => o.id === "flat-at-100")?.section).toBe("family-gap");
   });
 });
