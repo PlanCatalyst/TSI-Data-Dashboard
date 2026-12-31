@@ -81,6 +81,9 @@ All values come from `src/config/settings.yaml` under a new `forecast:` block. D
 | Probabilities | From 2,000 seeded draws of the calibrated predictive distribution, scored: P(better) = share at least `material_change` points above the latest score, P(worse) = share at least that far below, P(steady) = the rest | `material_change: 2`, `draws: 2000`, fixed seed |
 | Label | Improving, Steady or Worsening when that probability is at least `likely_threshold`; otherwise Uncertain | `likely_threshold: 0.66` |
 | Publish test | An indicator is published only when its held-out 80% hit rate is within 5 points of 80% and its error is no more than 10% worse than "no change". Otherwise it is held back | `hit_rate_tolerance: 0.05`, `max_error_vs_no_change: 0.10` |
+| Narrowing range | An indicator is also held back when, for more than half of its countries, the range at the outlook year is narrower than at an earlier forecast year | `max_narrowing_share: 0.5` |
+| Confidence | Each label except Uncertain is High, Medium or Low. Improving and Worsening have four checks: chance at least 80%, indicator error at least 5% below "no change", range at most 10 points, no change between consecutive scores in the last 10 years larger than the forecast change. High misses none, Medium one, Low two or more. Steady is High with a chance of at least 90% and a range within 10 points, Medium from 80% to 90%, otherwise Low | `confidence_*` |
+| Came-true record | Each refresh repeats the forecasts of published indicators from 3, 6 and 9 years before the end of each series, 3 years ahead, and counts how often each level's label was right. Band factors and indicator errors come from the other half of the countries | `confidence_years_before: [3, 6, 9]` |
 
 Held-out means calibration factors are fitted on one half of the countries and tested on the other,
 then the halves swap.
@@ -93,6 +96,9 @@ Acceptance criteria:
 - [ ] Re-running the forecast stage on the same inputs produces byte-identical probabilities (fixed seed).
 - [ ] An indicator pinned at a score of 100 whose raw value still rises produces a forecast band, not `no_signal`.
 - [ ] P(better) + P(steady) + P(worse) equals 1 within 0.001 for every published series.
+- [ ] A label has a confidence level and the checks it missed; an Uncertain outlook has neither.
+- [ ] An indicator whose range narrows for more than half of its countries is held back with `range_narrows`.
+- [ ] On the real inputs, High came true more often than Medium, and Medium more often than Low.
 
 ### Data and storage
 
@@ -123,7 +129,7 @@ Private (never read by the frontend):
   the previous run against values now observed, per indicator.
 
 Acceptance criteria:
-- [ ] `projections.json` for the 2026-11-03 inputs is under 1.3 MB uncompressed and under 300 KB compressed.
+- [ ] `projections.json` for the 2026-11-03 inputs is under 1.65 MB uncompressed and under 300 KB compressed.
 - [ ] `validate_payload` rejects a record where `lo > value`, a `forecast` record with a null band, or an `unavailable` record with a numeric value, and the upload aborts.
 - [ ] After a run, the archive folder for that run holds the forecast records and `scorecard.csv`.
 - [ ] No frontend code path requests anything outside `/v1/`.

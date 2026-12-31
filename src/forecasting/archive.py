@@ -35,7 +35,7 @@ FILES = ("records.csv", "calibration.csv", "scorecard.csv")
 
 SCORECARD_COLUMNS = [
     "key", "series_code", "decision", "failed_test", "checks", "hit_rate",
-    "error_vs_no_change", "k_by_horizon", "series_forecast", "series_unavailable",
+    "error_vs_no_change", "k_by_horizon", "narrowing_share", "series_forecast", "series_unavailable",
     "track_hit_rate", "track_checks", "previous_run_id",
 ]
 
@@ -43,6 +43,7 @@ RECORD_COLUMNS = [
     "iso3", "key", "series_code", "status", "gate_code", "last_year", "last_value",
     "year", "horizon", "raw_median", "raw_sd", "k", "raw_lo", "raw_hi",
     "value", "lo", "hi", "p_better", "p_steady", "p_worse", "outlook",
+    "confidence", "confidence_reasons",
 ]
 
 
@@ -66,6 +67,8 @@ def records_frame(run: ForecastRun) -> pd.DataFrame:
                 "p_steady": p.get("steady") if last else None,
                 "p_worse": p.get("worse") if last else None,
                 "outlook": o.scored_outlook if last else None,
+                "confidence": o.scored_confidence if last else None,
+                "confidence_reasons": ",".join(o.scored_confidence_reasons or []) if last else None,
             })
     return pd.DataFrame(rows, columns=RECORD_COLUMNS)
 
@@ -95,6 +98,7 @@ def scorecard_frame(run: ForecastRun) -> pd.DataFrame:
             "failed_test": ind.failed_test, "checks": ind.checks, "hit_rate": ind.hit_rate,
             "error_vs_no_change": ind.error_vs_no_change,
             "k_by_horizon": " ".join(f"h{h}={k:.3f}" for h, k in sorted(ind.k.items())),
+            "narrowing_share": ind.narrowing_share,
             "series_forecast": counts.get(key, {}).get("forecast", 0),
             "series_unavailable": counts.get(key, {}).get("unavailable", 0),
             "track_hit_rate": tr.get("hitRate"), "track_checks": tr.get("checks"),
@@ -129,6 +133,9 @@ def scorecard_table(run: ForecastRun) -> list[str]:
             f"{pct(ind.hit_rate):>8} {pct(ind.error_vs_no_change, True):>9} "
             f"{pct(tr['hitRate']) if tr else '-':>6}"
         )
+    for group, levels in run.came_true.items():
+        cells = ", ".join(f"{level} {pct(c['share'])} of {c['checks']}" for level, c in levels.items())
+        lines.append(f"  labels that came true, {group}: {cells}")
     return lines
 
 

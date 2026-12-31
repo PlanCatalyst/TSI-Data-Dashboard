@@ -17,7 +17,7 @@ Factors fitted on one half are tested on the other, then the halves swap.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Optional, Sequence
+from typing import Iterable, Mapping, Optional, Sequence
 
 import numpy as np
 
@@ -30,6 +30,7 @@ _EPS = 1e-9
 FAILED_HIT_RATE = "hit_rate"
 FAILED_ERROR = "error_vs_no_change"
 FAILED_INSUFFICIENT = "insufficient_checks"
+FAILED_NARROWING = "range_narrows"
 
 
 @dataclass(frozen=True)
@@ -145,12 +146,36 @@ def held_out_test(
     return out
 
 
-def publish_decision(test: IndicatorTest, settings: ForecastSettings) -> tuple[str, Optional[str]]:
-    """``(status, failedTest)``. The hit-rate test wins when both fail."""
+def narrowing_share(sds: Sequence[Sequence[float]], k: Mapping[int, float]) -> Optional[float]:
+    """Share of series whose range is narrower at the last forecast year than at
+    an earlier one. ``sds`` holds each series' standard deviations for horizons
+    1, 2, ...; the range at horizon h is proportional to ``k[h] * sd``.
+
+    A later year cannot be better known than an earlier one, so a narrowing
+    range means the factors were fitted on an unusual period.
+    """
+    if not sds:
+        return None
+    narrowing = 0
+    for sd in sds:
+        widths = [k[h] * s for h, s in enumerate(sd, start=1)]
+        narrowing += widths[-1] < max(widths) * (1 - _EPS)
+    return narrowing / len(sds)
+
+
+def publish_decision(
+    test: IndicatorTest,
+    settings: ForecastSettings,
+    narrowing: Optional[float] = None,
+) -> tuple[str, Optional[str]]:
+    """``(status, failedTest)``. The first failed test is reported: hit rate,
+    then error against no change, then the narrowing range."""
     if test.checks == 0 or test.hit_rate is None or test.error_vs_no_change is None:
         return "held_back", FAILED_INSUFFICIENT
     if abs(test.hit_rate - settings.band_level) > settings.hit_rate_tolerance + _EPS:
         return "held_back", FAILED_HIT_RATE
     if test.error_vs_no_change > settings.max_error_vs_no_change + _EPS:
         return "held_back", FAILED_ERROR
+    if narrowing is not None and narrowing > settings.max_narrowing_share:
+        return "held_back", FAILED_NARROWING
     return "forecast", None

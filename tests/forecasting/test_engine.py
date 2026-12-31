@@ -26,7 +26,7 @@ def _settings(**overrides) -> ForecastSettings:
     cfg = yaml.safe_load((project_root() / "src/config/settings.yaml").read_text())
     s = ForecastSettings.from_config(cfg)
     # Publish every indicator that has checks so series-level status is visible.
-    base = replace(s, hit_rate_tolerance=1.0, max_error_vs_no_change=1e9)
+    base = replace(s, hit_rate_tolerance=1.0, max_error_vs_no_change=1e9, max_narrowing_share=1.0)
     return replace(base, **overrides)
 
 
@@ -122,6 +122,45 @@ def test_forecast_records_are_well_formed(base_run):
         assert o.k == [ind.k[h] for h in range(1, len(o.years) + 1)]
 
 
+def test_every_labelled_forecast_has_a_confidence_level(base_run):
+    levels = set()
+    for o in base_run.series.values():
+        if o.status != "forecast" or o.outlook == "uncertain":
+            assert o.confidence is None and o.confidence_reasons is None
+            continue
+        levels.add(o.confidence)
+        assert o.confidence in ("high", "medium", "low")
+        assert (o.confidence == "high") == (o.confidence_reasons == [])
+        if o.hi[-1] - o.lo[-1] > 10.05:
+            assert "wide_range" in o.confidence_reasons
+    assert len(levels) > 1, "synthetic run gave every label the same level"
+
+
+def test_came_true_record_counts_only_published_indicators():
+    # 24 countries: each half needs at least 10 to judge the other.
+    many = build_scored_frame(pick_countries(24), YEARS, seed=5, codes=["SH_DYN_MORT", "SH_ACS_UNHC_25"])
+    record = _run(many).came_true
+    assert set(record) == {"all", "direction", "steady"}
+    for group in record.values():
+        assert list(group) == ["high", "medium", "low"]
+        for cell in group.values():
+            assert (cell["share"] is None) == (cell["checks"] == 0)
+            assert cell["share"] is None or 0.0 <= cell["share"] <= 1.0
+    for level in ("high", "medium", "low"):
+        assert record["all"][level]["checks"] == \
+            record["direction"][level]["checks"] + record["steady"][level]["checks"]
+    assert sum(c["checks"] for c in record["all"].values()) > 0
+    none_published = _run(many, settings=_settings(hit_rate_tolerance=0.0, max_error_vs_no_change=-10.0))
+    assert all(c["checks"] == 0 for c in none_published.came_true["all"].values())
+
+
+def test_indicator_whose_range_narrows_is_held_back_for_every_country(scored):
+    run = _run(scored, settings=_settings(max_narrowing_share=-1.0))
+    fitted = [i for i in run.indicators.values() if i.checks]
+    assert fitted and {i.failed_test for i in fitted} == {"range_narrows"}
+    assert {o.status for o in run.series.values()} == {"held_back"}
+
+
 def test_last_value_matches_published_history(base_run, scored):
     for (iso3, key), o in base_run.series.items():
         if o.last_year is None:
@@ -129,6 +168,17 @@ def test_last_value_matches_published_history(base_run, scored):
         row = scored[(scored["country_code"] == iso3) & (scored["year"] == o.last_year)
                      & (scored["series_code"] == o.series_code)]
         assert o.last_value == round(100.0 - float(row["score"].iloc[0]), 1)
+
+
+def test_last_value_rounds_the_way_the_publisher_does(countries, scored):
+    """100 - 0.35 is 99.7 with round(); numpy's rounding gives 99.6."""
+    iso3 = countries[2][0]
+    changed = scored.copy()
+    last = (changed["country_code"] == iso3) & (changed["series_code"] == "SH_DYN_MORT") & (changed["year"] == YEARS[-1])
+    assert last.sum() == 1
+    changed.loc[last, "score"] = 0.35
+    out = _run(changed).series[(iso3, "u5mr")]
+    assert out.last_value == round(100.0 - 0.35, 1)
 
 
 def _probabilities(run) -> str:

@@ -20,7 +20,7 @@ DISABLED_NOTE = "Forecasts are not available in this release."
 OUTLOOK_FIELDS = [
     "enabled", "firstProjectedYear", "note", "lastObservedYear", "outlookYear",
     "horizonYears", "maxHorizon", "bandLevel", "materialChange", "likelyThreshold",
-    "hitRateTolerance", "maxErrorVsNoChange", "model", "calibratedRunId", "indicators",
+    "hitRateTolerance", "maxErrorVsNoChange", "model", "calibratedRunId", "confidence", "indicators",
 ]
 
 
@@ -76,7 +76,7 @@ def test_meta_projections_has_every_contract_field(repo_and_run):
     fake = Recorder()
     _publish(root, run, fake)
     meta = json.loads(fake.data["v1/meta.json"])
-    assert meta["schemaVersion"] == "1.2.0"
+    assert meta["schemaVersion"] == "1.3.0"
     proj = meta["projections"]
     assert list(proj) == OUTLOOK_FIELDS
     assert proj["enabled"] is True and proj["note"] == ""
@@ -87,6 +87,20 @@ def test_meta_projections_has_every_contract_field(repo_and_run):
     assert set(proj["indicators"]) == {i["key"] for i in meta["indicators"]}
     for entry in proj["indicators"].values():
         assert list(entry) == ["status", "hitRate", "errorVsNoChange", "checks", "failedTest", "trackRecord"]
+
+
+def test_meta_confidence_has_the_settings_and_the_record(repo_and_run):
+    root, run = repo_and_run
+    fake = Recorder()
+    _publish(root, run, fake)
+    conf = json.loads(fake.data["v1/meta.json"])["projections"]["confidence"]
+    block = yaml.safe_load((project_root() / "src/config/settings.yaml").read_text())["forecast"]
+    assert conf["minChance"] == block["confidence_min_chance"]
+    assert conf["steadyHighChance"] == block["confidence_steady_high_chance"]
+    assert conf["minGainVsNoChange"] == block["confidence_min_gain"]
+    assert conf["maxRange"] == block["confidence_max_range"]
+    assert conf["recentYears"] == block["confidence_recent_years"]
+    assert conf["cameTrue"] == {"yearsBefore": block["confidence_years_before"], **run.came_true}
 
 
 def test_held_back_records_match_meta(repo_and_run):
