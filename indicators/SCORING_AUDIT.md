@@ -221,14 +221,18 @@ Test: `tests/calculating/test_mspi.py::test_debt_risk_null_when_any_one_ratio_is
 ## Agriculture aid denominator rebased to constant dollars (decided 2026-11-03)
 
 `agoda` / `DC_TOF_AGRL` (row 14) divides agricultural development aid by GDP to
-score against the 2% goal. Aid is reported in constant 2022 dollars; GDP was
+score against the 2% goal. Aid is reported in constant dollars; GDP was
 previously joined in current dollars, so the ratio mixed price levels across
 years and moved with inflation rather than with the real aid share. GDP is now
-rebased onto the same constant 2022-dollar basis before the division
+rebased onto the same constant-dollar basis before the division
 (`src/calculating/pipeline.py::_rebased_gdp`), using World Bank
 `NY.GDP.MKTP.KD` (constant) scaled by each country's current-to-constant ratio
-in 2022. A country missing either GDP series in 2022 gets no rebased GDP for
-any year in the series.
+in the price year. A country missing either GDP series in the price year gets
+no rebased GDP for any year in the series.
+
+The price year is read from the reviewed description of `DC_TOF_AGRL` in
+`indicators/source_series.yaml` (constant 2024 dollars since 2026-12-30, 2022
+before). See DQ-16 in `docs/data-quality-issues.md` for the effect on scores.
 
 ## Benchmark clamp audit
 

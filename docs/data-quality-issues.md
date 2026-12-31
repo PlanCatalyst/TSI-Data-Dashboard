@@ -244,13 +244,22 @@ fails when a name or unit in `indicators.yaml` does not agree with that text.
 **Fix:** names, units, two definitions and five internal aliases corrected
 2026-12-30. No score changes.
 
-## DQ-16 Aid and national income are in different years' dollars
+## DQ-16 Aid and national income were in different years' dollars
 
-**Seen:** `agoda` divides aid by GDP rebased to 2022 dollars, and the source now
+**Seen:** `agoda` divided aid by GDP rebased to 2022 dollars, while the source
 reports aid in 2024 dollars.
 **Evidence:** `seriesDescription` of `DC_TOF_AGRL`: "millions of constant 2024
-United States dollars". GDP in 2024 dollars is 5.8% higher than in 2022 dollars
-for the median country, so the aid share is overstated by about that much.
-**Cause:** `_GDP_CONSTANT_ANCHOR_YEAR` in `src/calculating/pipeline.py` is a
-fixed 2022, and the source moved its price year.
-**Status:** open. Changing the anchor year changes published scores.
+United States dollars".
+**Cause:** the GDP price year was a fixed 2022 in the code, and the source moved
+its price year.
+**Fix:** the price year is read from the reviewed description in
+`indicators/source_series.yaml` (`_aid_price_year` in
+`src/calculating/pipeline.py`). The clean stage stops when the source text
+changes, so the two cannot differ again.
+**Effect:** on the local inputs, 128 countries have a 2024 score and the median
+change is -0.3 points. 35 move by 2 points or more and 11 by 5 or more. The
+largest are Burundi (59.0 to 75.4), Burkina Faso (70.8 to 61.6) and Timor-Leste
+(28.6 to 36.6): their dollar GDP moved differently from their real GDP between
+2022 and 2024. Syria has no 2024 GDP in the source, so it no longer has an
+`agoda` score or an agriculture pillar score in any year.
+**Tests:** `tests/calculating/test_agoda_normalization.py`.

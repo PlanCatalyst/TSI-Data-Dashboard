@@ -191,8 +191,8 @@ export const DECISIONS: Decision[] = [
   {
     id: "aid-income-basis",
     title: "Agriculture aid measured against national income",
-    consideration: "Aid is in constant 2022 dollars and national income was in current dollars. Dividing one by the other mixed price levels, so the ratio moved with inflation rather than with the real aid share.",
-    decision: "National income is now rebased to the same constant 2022 dollars as the aid figure before the two are divided.",
+    consideration: "Aid is in the dollars of one fixed year and national income was in current dollars. Dividing one by the other mixed price levels, so the ratio moved with inflation rather than with the real aid share.",
+    decision: "National income is now converted to dollars of the same fixed year as the aid figure before the two are divided. The source names that year, and we follow it when it changes.",
     why: "Aid was already fixed to a single price year. Leaving income in current dollars let inflation move the ratio independent of whether the real aid share changed.",
     date: "2026-11-03",
     status: "locked",
