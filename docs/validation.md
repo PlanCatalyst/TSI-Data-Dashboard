@@ -8,7 +8,7 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | 307 passed; the 5 real-data tests skip without the scored CSVs, as in CI |
+| `.venv/bin/python -m pytest -q` | 312 passed; the 5 real-data tests skip without the scored CSVs, as in CI |
 | Real-data tests with `TSI_REAL_DATA_DIR` set | 5 passed at the 1,650,000-byte raw budget |
 | `npm test` | 16 files, 123 tests passed |
 | `npx tsc -b`, `npm run lint:tokens`, `npm run lint:components`, `npm run check:about`, `npm run build` | All pass |
@@ -111,7 +111,7 @@ Forecasts of the 20 published indicators repeated from 3, 6 and 9 years before t
 
 ### Dry run with GDP in the price year of the aid series
 
-Run `20261230T120000Z-dryrun`, same inputs, `agoda` divided by GDP in 2024 dollars (DQ-16). 20 indicators published, as before. Scores and forecasts of every other indicator are identical. 105 countries change on the agriculture pillar and 61 on the overall score. 169 countries have an overall score instead of 170: Syria has no 2024 GDP. Came true: High 95.9%, Medium 82.0%, Low 67.9%.
+Run `20261230T180000Z-dryrun`, same inputs, `agoda` divided by GDP in 2024 dollars (DQ-16). 20 indicators published, as before. Scores and forecasts of every other indicator are identical. 106 countries change on the agriculture pillar and 61 on the overall score. 170 countries have an overall score, as before. Syria has no 2024 GDP and uses its 2022 figure carried forward. Came true: High 95.9%, Medium 82.0%, Low 67.9%.
 
 ### Earlier dry runs
 

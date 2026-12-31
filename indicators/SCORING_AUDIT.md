@@ -227,8 +227,10 @@ years and moved with inflation rather than with the real aid share. GDP is now
 rebased onto the same constant-dollar basis before the division
 (`src/calculating/pipeline.py::_rebased_gdp`), using World Bank
 `NY.GDP.MKTP.KD` (constant) scaled by each country's current-to-constant ratio
-in the price year. A country missing either GDP series in the price year gets
-no rebased GDP for any year in the series.
+in the price year. A country with no GDP in the price year uses the ratio of its
+latest year with both series, at most 3 years earlier, multiplied by US price
+growth to the price year. Without such a year it gets no rebased GDP for any
+year in the series.
 
 The price year is read from the reviewed description of `DC_TOF_AGRL` in
 `indicators/source_series.yaml` (constant 2024 dollars since 2026-12-30, 2022

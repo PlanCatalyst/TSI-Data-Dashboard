@@ -96,3 +96,44 @@ def test_source_text_without_a_price_year_stops_the_run(monkeypatch):
     _reviewed_as(monkeypatch, "Total official flows (millions of United States dollars)")
     with pytest.raises(ValueError, match="price year"):
         _ratio(_two_price_years())
+
+
+# US prices rise 25% from each earlier year to 2024: KD stays at 1 billion while
+# current-dollar GDP goes from 1 to 1.25 billion.
+_US = [("USA", y, "NY.GDP.MKTP.KD", 1_000_000_000.0) for y in (2020, 2021, 2022, 2024)] + [
+    ("USA", 2020, "NY.GDP.MKTP.CD", 1_000_000_000.0),
+    ("USA", 2021, "NY.GDP.MKTP.CD", 1_000_000_000.0),
+    ("USA", 2022, "NY.GDP.MKTP.CD", 1_000_000_000.0),
+    ("USA", 2024, "NY.GDP.MKTP.CD", 1_250_000_000.0),
+]
+
+
+def _last_gdp_in(year, *extra):
+    return _frame(
+        ("SYR", 2015, "DC_TOF_AGRL", 20.0),
+        ("SYR", 2015, "NY.GDP.MKTP.KD", 2_000_000_000.0),
+        ("SYR", year, "NY.GDP.MKTP.KD", 1_000_000_000.0),
+        ("SYR", year, "NY.GDP.MKTP.CD", 500_000_000.0),
+        *extra,
+    )
+
+
+@pytest.mark.parametrize("year", [2021, 2022])
+def test_recent_gdp_is_carried_to_the_price_year_with_us_price_growth(year):
+    """GDP 2015 = 2/1 x 0.5 billion x 1.25 = 1.25 billion; 20 million / 1.25 billion."""
+    assert _ratio(_last_gdp_in(year, *_US)) == pytest.approx(0.016)
+
+
+def test_gdp_older_than_three_years_is_not_carried_forward():
+    assert pd.isna(_ratio(_last_gdp_in(2020, *_US)))
+
+
+def test_no_estimate_without_us_gdp():
+    assert pd.isna(_ratio(_last_gdp_in(2022)))
+
+
+def test_a_country_with_gdp_in_the_price_year_is_never_estimated():
+    df = pd.concat([_two_price_years(), _frame(*_US)], ignore_index=True)
+    assert _ratio(df) == pytest.approx(0.016)
+    df.loc[df["country_code"] == "USA", "value"] *= 7.0
+    assert _ratio(df) == pytest.approx(0.016)

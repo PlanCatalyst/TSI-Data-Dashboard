@@ -20,6 +20,9 @@ from src.utils.country_identity import resolve as _resolve_iso3
 _GDP_SERIES_CODE = "NY.GDP.MKTP.CD"
 _GDP_CONSTANT_SERIES_CODE = "NY.GDP.MKTP.KD"
 _AGODA_SERIES_CODE = "DC_TOF_AGRL"
+# Oldest GDP, in years before the price year, that is carried forward to it. The
+# same limit as the oldest last observation a forecast accepts.
+_MAX_PRICE_YEAR_GAP = 3
 
 # settings.yaml runtime.interim_data key for the World Bank country metadata
 # (lending type / IDS scope), and the sidecar the publisher reads.
@@ -61,6 +64,16 @@ def _aid_price_year() -> int:
     return int(match.group(1))
 
 
+def _gdp_values(df: pd.DataFrame, series_code: str, name: str) -> pd.DataFrame:
+    return (
+        df.loc[df["series_code"] == series_code, ["country_code", "year", "value"]]
+        .dropna(subset=["value"])
+        .drop_duplicates(["country_code", "year"])
+        .rename(columns={"value": name})
+        .astype({name: float})
+    )
+
+
 def _rebased_gdp(df: pd.DataFrame, price_year: int) -> pd.DataFrame:
     """GDP at every available year, expressed in ``price_year`` dollars.
 
@@ -68,50 +81,30 @@ def _rebased_gdp(df: pd.DataFrame, price_year: int) -> pd.DataFrame:
     current dollars mixes price levels across years, so the ratio moved with
     inflation rather than with the real aid share. This rebases GDP onto the
     same constant-dollar basis: take the constant-dollar GDP series
-    (NY.GDP.MKTP.KD) for every year, scale it by the country's current-dollar
-    to constant-dollar ratio in the price year, so the price year matches
-    its own current-dollar GDP and every other year inherits the same price
-    basis. A country missing either series in the price year gets no rebased
-    GDP for any year (decided: income on a constant-dollar basis, 2026-11-03).
+    (NY.GDP.MKTP.KD) for every year and scale it by the country's
+    current-dollar to constant-dollar ratio in the price year, so the price
+    year matches its own current-dollar GDP and every other year inherits the
+    same price basis.
+
+    A country with no GDP in the price year uses the ratio of its latest year
+    with both series, at most ``_MAX_PRICE_YEAR_GAP`` years earlier, multiplied
+    by US price growth from that year to the price year. Without such a year
+    the country gets no rebased GDP for any year.
     """
-    needed = {_GDP_SERIES_CODE, _GDP_CONSTANT_SERIES_CODE}
-    if "series_code" not in df.columns or not needed.issubset(set(df["series_code"].unique())):
-        return pd.DataFrame(columns=["country_code", "year", "_gdp"])
+    kd = _gdp_values(df, _GDP_CONSTANT_SERIES_CODE, "_kd")
+    cd = _gdp_values(df, _GDP_SERIES_CODE, "_cd")
 
-    kd = (
-        df.loc[df["series_code"] == _GDP_CONSTANT_SERIES_CODE, ["country_code", "year", "value"]]
-        .dropna(subset=["value"])
-        .drop_duplicates(["country_code", "year"])
-        .rename(columns={"value": "_kd"})
-    )
-    anchor_kd = (
-        kd.loc[kd["year"] == price_year, ["country_code", "_kd"]]
-        .rename(columns={"_kd": "_kd_anchor"})
-    )
-    anchor_cd = (
-        df.loc[
-            (df["series_code"] == _GDP_SERIES_CODE) & (df["year"] == price_year),
-            ["country_code", "value"],
-        ]
-        .dropna(subset=["value"])
-        .drop_duplicates(["country_code"])
-        .rename(columns={"value": "_cd_anchor"})
-    )
+    ratios = kd.merge(cd, on=["country_code", "year"])
+    ratios = ratios[(ratios["_kd"] > 0) & ratios["year"].between(price_year - _MAX_PRICE_YEAR_GAP, price_year)]
+    ratios["_ratio"] = ratios["_cd"] / ratios["_kd"]
+    us = ratios.loc[ratios["country_code"] == "USA"].set_index("year")["_ratio"]
 
-    basis = kd.merge(anchor_kd, on="country_code", how="left").merge(
-        anchor_cd, on="country_code", how="left"
-    )
-    valid = (
-        basis["_kd_anchor"].notna()
-        & basis["_cd_anchor"].notna()
-        & (basis["_kd_anchor"].astype(float) > 0)
-    )
-    basis["_gdp"] = np.nan
-    basis.loc[valid, "_gdp"] = (
-        basis.loc[valid, "_kd"].astype(float)
-        / basis.loc[valid, "_kd_anchor"].astype(float)
-        * basis.loc[valid, "_cd_anchor"].astype(float)
-    )
+    latest = ratios.sort_values("year").drop_duplicates("country_code", keep="last")
+    growth = latest["year"].map(us.get(price_year, np.nan) / us).where(latest["year"] != price_year, 1.0)
+    latest = latest.assign(_ratio=latest["_ratio"] * growth)
+
+    basis = kd.merge(latest[["country_code", "_ratio"]], on="country_code")
+    basis["_gdp"] = basis["_kd"] * basis["_ratio"]
     return basis.loc[basis["_gdp"].notna(), ["country_code", "year", "_gdp"]]
 
 

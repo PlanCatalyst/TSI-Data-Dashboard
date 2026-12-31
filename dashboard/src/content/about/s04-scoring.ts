@@ -63,7 +63,7 @@ export const section: SectionContent = {
       body: [
         "A recent check compared our written indicator notes with the scoring itself. This table follows the scoring, because that is what produces the numbers.",
         "Renewable energy and family planning were settled on 16 October 2026: a 20% renewable share goal and the 77.2% global average for family planning, both scored as a gain above a floor.",
-        "Aid to agriculture: aid and national income are both in the dollars of one fixed year. A country with no income figure for that year has no score.",
+        "Aid to agriculture: aid and national income are both in the dollars of one fixed year. A country with no income figure within three years of that year has no score.",
       ],
     },
   ],
