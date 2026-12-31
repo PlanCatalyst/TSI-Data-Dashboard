@@ -16,7 +16,7 @@ presentability, Map/About polish, responsive QA at Wix iframe widths, and hosted
    - `meta.json`
    - `countries.json`
    - `timeseries.json`
-   - `projections.json` only when a forecast run published it (off by default)
+   - `projections.json` when forecasts are on (the default) and the forecast stage succeeded
 2. `docs/data-contract.md` is source of truth for payload semantics.
 3. `iso3` is canonical join key across all frontend data joins.
 4. Missing values remain `null` and must render as explicit no-data states.

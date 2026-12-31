@@ -40,8 +40,8 @@ encountering one of these should proceed, not pause to ask:
 3. **Coverage target:** all 28 indicators live for MVP, or explicit
   approved exceptions documented in `SCORING_AUDIT.md`. All 28 are live; `mspi` (the
   Macro Socio-Economic Performance Index) replaced `conces`/`hdi` in the `pri/macrosec` slot.
-4. **Projection transparency:** Projections are **disabled for MVP**
-  (`meta.projections.enabled === false`). Post-MVP projection work is tracked in `TASKS.md`.
+4. **Projection transparency:** Forecasts are **on by default** (`runtime.run_forecasts: true`).
+  An indicator is published only when it passes the held-out test (`docs/spec-forecasting.md`).
 5. **Publish phasing:** Phase A is local `dry_run` to `data/organized/v1/`.
   Phase B is Azure upload. Do not skip Phase A.
 6. **Repo hygiene:** upload code lives in `src/upload/`, active settings live
@@ -88,7 +88,7 @@ When multiple things are broken or missing, fix in this order:
 3. Frontend parity and robust error/null handling.
 4. Automation, alerts, and operational reliability (the manual Container Apps Job and its
    failure alert are coded but not yet provisioned; refresh stays manual until then).
-5. Projections readiness assessment (post-MVP).
+5. Pillar and overall outlooks (phase 2 in `docs/spec-forecasting.md`).
 
 ## 6. Agent Autonomy Rules
 

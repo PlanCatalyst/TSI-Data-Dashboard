@@ -3,7 +3,7 @@
 **Routine six-month refresh:** a non-engineer operator runs it from the Azure portal
 using the playbook in `docs/playbook/`. No terminal. This runbook covers only
 what the playbook does not: provisioning the job, running the pipeline from a
-laptop, rollback by hand, forecast publish, and frontend deploys.
+laptop, rollback by hand, forecasts, and frontend deploys.
 
 The pipeline prints one of these as its last line, and the Container Apps Job
 reports the matching exit code:
@@ -12,7 +12,12 @@ reports the matching exit code:
 PIPELINE RUN COMPLETE: published v1 snapshot <run id>, <n> countries
 PIPELINE RUN COMPLETE: dry run, snapshot <run id> written locally, <n> countries
 PIPELINE RUN FAILED: <stage> <reason>; previous /v1/ snapshot unchanged
+forecasts not published: forecast <phase> <reason>
 ```
+
+The last form follows a completion line and exits as a success. The scores were
+published and the forecasts were removed from the live site (see "Forecasts"
+below).
 
 ---
 
@@ -25,8 +30,9 @@ PIPELINE RUN FAILED: <stage> <reason>; previous /v1/ snapshot unchanged
 | The Blob account or container URL | Both, in that order | Yes, but the frontend rebuild is mandatory. |
 
 The React app fetches `meta.json`, `countries.json` and `timeseries.json` from
-Blob at runtime. The Blob URL is compiled in from `VITE_CONTRACT_BASE_URL`, so
-changing the location needs a rebuild; refreshing the data does not.
+Blob at runtime, and `projections.json` when a page first shows a forecast. The
+Blob URL is compiled in from `VITE_CONTRACT_BASE_URL`, so changing the location
+needs a rebuild; refreshing the data does not.
 
 ---
 
@@ -49,7 +55,10 @@ variables, which override `settings.yaml` at run time:
 | `NDGAIN_BLOB_CONTAINER` / `NDGAIN_BLOB_PREFIX` | the ND-GAIN source container / `sources/ndgain/` | Newest `.zip` under the prefix is used and logged as `ND-GAIN source:` |
 | `PIPELINE_FETCH_RAW` | `true` | Live fetch of UN SDG, World Bank, UNDP, WGI |
 | `PIPELINE_UPLOAD_AZURE` / `PIPELINE_PUBLISH_DASHBOARD` | `true` | Validated CSVs to the container at `azure.container_name`, contract JSON to `publish.dashboard_container_name` under `v1` (both in `src/config/settings.yaml`) |
-| `PIPELINE_RUN_FORECASTS` | `false` | Historical only |
+
+The job does not set `PIPELINE_RUN_FORECASTS`, so `runtime.run_forecasts` in
+`src/config/settings.yaml` decides, and it is `true`. The job has 1 CPU and
+2 GB; the forecast step's time at that size is in `docs/validation.md`.
 
 No secret is stored anywhere in the job. Locally, the same variables can be
 exported to reproduce a job run; with the `AZURE_*` service principal triple in
@@ -72,7 +81,10 @@ exported to reproduce a job run; with the `AZURE_*` service principal triple in
    PIPELINE_FETCH_RAW=true PIPELINE_UPLOAD_AZURE=true python3 -m src.pipeline.run_pipeline
    ```
 
-   Leave `PIPELINE_UPLOAD_AZURE` unset for a dry run into `data/organized/v1/`.
+   Set `PIPELINE_UPLOAD_AZURE=false` for a dry run into `data/organized/v1/`.
+   `settings.yaml` has `upload_azure: true`, so with the variable unset a run
+   that finds `AZURE_STORAGE_ACCOUNT_URL` in `.env` publishes. Forecasts are on
+   by default and need no variable.
 5. The run stops itself on a blocking data quality finding (stage
    "data validation"). Read `data/interim/validated/data_quality_report.md`,
    log the defect in `docs/data-quality-issues.md`, fix the cause, rerun. To
@@ -110,14 +122,67 @@ publish:
 ```zsh
 mkdir -p backups/v1-$(date +%Y%m%d)
 for f in meta.json countries.json timeseries.json projections.json; do
-  curl -s "$AZURE_STORAGE_ACCOUNT_URL/$PUBLISH_CONTAINER/v1/$f" \
-    -o "backups/v1-$(date +%Y%m%d)/$f" || true
+  curl -sf --compressed "$AZURE_STORAGE_ACCOUNT_URL/$PUBLISH_CONTAINER/v1/$f" \
+    -o "backups/v1-$(date +%Y%m%d)/$f" || echo "not saved: $f"
 done
 ```
 
-To roll back, re-upload the payload files, then `meta.json` **last** (same
-atomic order as publish). The playbook section 6 describes the same steps
-through the portal for the operator. A contract-breaking change bumps the path to
+`projections.json` is stored compressed; `--compressed` saves it as plain JSON,
+which can be uploaded again as it is. It may be absent when the live snapshot
+has no forecasts. The other three files must be saved.
+
+**Roll back the data first, then the dashboard.** A dashboard built before
+schema 1.3.0 shows an error page when it reads a payload with forecasts
+enabled. The current dashboard reads older payloads and shows forecasts as not
+available, so a data problem needs only the data step.
+
+1. **Data.** Upload the payload files, then `meta.json` **last**, the same order
+   as a publish. The upload needs the pipeline service principal (the `AZURE_*`
+   values in `.env`), which holds Storage Blob Data Contributor on the public
+   payload container. A personal `az login` with only Owner or Contributor
+   cannot write blobs with `--auth-mode login`. From the repo root, with the
+   virtual environment active:
+
+   ```zsh
+   python3 - backups/v1-<date> <<'PY'
+   import sys
+   from pathlib import Path
+
+   import yaml
+   from azure.storage.blob import BlobServiceClient, ContentSettings
+   from dotenv import load_dotenv
+
+   from src.upload.atomic import azure_container_uploader, upload_payloads_then_meta
+   from src.upload.azure_credential import account_url, blob_credential, credential_kind
+
+   load_dotenv()
+   assert credential_kind() == "service principal", credential_kind()
+   backup = Path(sys.argv[1])
+   publish = yaml.safe_load(Path("src/config/settings.yaml").read_text())["publish"]
+   container = BlobServiceClient(account_url(), credential=blob_credential()).get_container_client(
+       publish["dashboard_container_name"])
+   settings = ContentSettings(content_type="application/json; charset=utf-8",
+                              cache_control="public, max-age=3600")
+   names = ["countries.json", "timeseries.json"]
+   if (backup / "projections.json").exists():
+       names.append("projections.json")
+   print(upload_payloads_then_meta(
+       azure_container_uploader(container), prefix="v1/",
+       payload_files=[(n, (backup / n).read_bytes()) for n in names],
+       meta_name="meta.json", meta_bytes=(backup / "meta.json").read_bytes(),
+       payload_content_settings=settings, meta_content_settings=settings))
+   PY
+   ```
+
+   A backup without `projections.json` leaves the newer file in the container.
+   The dashboard ignores it, because `meta.json` in the backup has forecasts off.
+2. **Check** that `v1/meta.json` has the run id of the backup. Browsers keep
+   the files for up to an hour (`max-age=3600`), so wait an hour before step 3.
+3. **Dashboard, only if its code is also at fault.** Revert the change on `main`
+   through a pull request, then run **Deploy dashboard** again.
+
+The playbook section 6 describes the data step through the portal for the
+operator. A contract-breaking change bumps the path to
 `/v2/` instead: `docs/data-contract.md` first, then the publisher, then the
 frontend.
 
@@ -133,15 +198,29 @@ then publish.
 
 ---
 
-## Forecast publish (manual only)
+## Forecasts
 
-Projections are off by default and never scheduled. Set
-`PIPELINE_RUN_FORECASTS=true` for one run; the orchestrator emits section 8
-rows before publish, `publish_dashboard` validates them, writes
-`projections.json`, and flips `meta.projections.enabled`. Contract authority:
-`docs/data-contract.md` section 8. Unavailable copy is the single string
-`UX_UNAVAILABLE_COPY`; do not add dashboard strings. When projections are
-disabled the frontend shows nothing about them (requirements v2, A6).
+Forecasts are on by default (`runtime.run_forecasts: true`) and every refresh
+works them out again, from the job or from a laptop. The forecast stage runs
+before publish, `publish_dashboard` validates its records, writes
+`projections.json` and sets `meta.projections.enabled` to `true`. Contract
+authority: `docs/data-contract.md` section 8.
+
+After each refresh, read the end of the log:
+
+- The scorecard before the completion line lists each indicator with its test
+  result.
+- A last line that starts `forecasts not published:` means the stage failed. The
+  scores were published with `meta.projections.enabled: false`, so the live site
+  no longer shows forecasts. Fix the cause and run the refresh again, or roll
+  back the data.
+
+To publish without forecasts on purpose, set `PIPELINE_RUN_FORECASTS=false` for
+one run. The dashboard then keeps the Outlook control visible but disabled, with
+the note "Forecasts are not available in this release".
+
+A dashboard built before schema 1.3.0 cannot read a payload with forecasts, so
+deploy the dashboard before the first publish that has them.
 
 Atomic order with forecasts: `countries.json`, `timeseries.json`,
 `projections.json`, then `meta.json`.

@@ -64,7 +64,7 @@ TSI-Data-Dashboard/
 
 ## Why this structure scales
 
-1. **Stage boundaries are explicit.** Run order (`src/pipeline/orchestrator.py`): fetch, raw store (`archive`), clean, score (`calculating`), data validation (blocking gate), upload validated, forecasts (off by default), publish (`upload/publish_dashboard.py`).
+1. **Stage boundaries are explicit.** Run order (`src/pipeline/orchestrator.py`): fetch, raw store (`archive`), clean, score (`calculating`), data validation (blocking gate), upload validated, forecasts (on by default), publish (`upload/publish_dashboard.py`).
 2. **Contract and taxonomy are centralized** in `docs/` and `indicators/`.
 3. **Operational config is isolated** in `src/config/`.
 4. **Future growth is additive**:

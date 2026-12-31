@@ -36,7 +36,7 @@ It is not an impact attribution system.
 ## 2) System flow
 
 ```
-fetch -> raw store -> clean -> score/aggregate -> validate (blocking) -> upload validated -> forecasts (off by default) -> publish contract JSON -> Azure Blob -> React frontend -> Wix iframe
+fetch -> raw store -> clean -> score/aggregate -> validate (blocking) -> upload validated -> forecasts (on by default) -> publish contract JSON -> Azure Blob -> React frontend -> Wix iframe
 ```
 
 Published contract files:
@@ -44,7 +44,7 @@ Published contract files:
 - `meta.json`
 - `countries.json`
 - `timeseries.json`
-- `projections.json` (only on a forecast run; projections are off by default)
+- `projections.json` (forecasts; on by default, absent when the forecast stage is off or fails)
 
 Contract source of truth: `docs/data-contract.md`
 

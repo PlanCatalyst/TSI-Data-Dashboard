@@ -7,7 +7,7 @@ frontend in `dashboard/` is built and deployed separately.
 ## What's in the image
 
 The image packages the batch pipeline (`fetch → raw store → clean → score/aggregate →
-validate → upload → publish`, with forecasts off by default) and runs it via the same
+validate → upload → publish`, with forecasts on by default) and runs it via the same
 entrypoint you'd use locally:
 
 ```
