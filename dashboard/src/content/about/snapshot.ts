@@ -11,16 +11,17 @@ export const SNAPSHOT_ID = "20261103T233908Z";
 // ── Brazil, adolescent births (section 6) ───────────────────────────────────
 // Score for each year when the pipeline took the first row it met in the
 // source file (the old behaviour) versus the 15 to 19 age band (the rule).
-// Row order alternated between the 10 to 14 band (about 3 births per 1,000,
-// scores 100) and the 15 to 19 band (about 60 per 1,000).
+// Row order alternated between the 10 to 14 band (about 3 births per 1,000)
+// and the 15 to 19 band (40 to 82 per 1,000). Both lines use the soft floor, the
+// scoring rule now in effect, so the choice of row is the only difference.
 
 export const BRAZIL_ABR = {
   iso3: "BRA",
   years: [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022],
-  /** First row in file order. 100 where it was the 10 to 14 band. */
-  before: [100, 25.5, 100, 27.4, 100, 27.4, 100, 29.2, 100, 30.6, 100, 31.2, 100, 31.4, 100, 32.0, 100, 35.6, 100, 39.4, 100, 43.9, 100],
-  /** Ages 15 to 19 only, as published after the fix. */
-  after: [24.5, 25.5, 26.7, 27.4, 27.7, 27.4, 28.5, 29.2, 29.6, 30.6, 31.7, 31.2, 31.3, 31.4, 31.3, 32.0, 34.6, 35.6, 36.9, 39.4, 42.5, 43.9, 49.8],
+  /** First row in file order: the 10 to 14 band in even years. */
+  before: [95.8, 19.1, 95.9, 20.5, 96.1, 20.6, 95.9, 21.9, 95.7, 22.9, 96.0, 23.4, 95.7, 23.5, 95.5, 24.0, 96.1, 26.7, 96.4, 29.5, 97.0, 32.9, 97.5],
+  /** Ages 15 to 19 only, as published. */
+  after: [18.4, 19.1, 20.0, 20.5, 20.7, 20.6, 21.4, 21.9, 22.2, 22.9, 23.8, 23.4, 23.5, 23.5, 23.4, 24.0, 26.0, 26.7, 27.7, 29.5, 31.9, 32.9, 37.3],
   /** Which band each "before" year came from. */
   bandBefore: ["10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14", "15-19", "10-14"],
 } as const;
@@ -53,8 +54,8 @@ export const TB_RECORD = {
   seriesCode: "SH_TBS_INCD",
   value: 49.0,
   benchmark: 40,
-  need: 18.4,
-  published: 81.6,
+  need: 38.8,
+  published: 61.2,
 } as const;
 
 // ── Audit (section 12) ──────────────────────────────────────────────────────
@@ -80,7 +81,8 @@ export const AUDIT = {
 // ── What changed since the last release (section 15) ────────────────────────
 
 export const CHANGELOG: { date: string; text: string }[] = [
-  { date: "2026-11-03", text: "Every benchmark-based indicator now scores on a soft floor: 75 at the benchmark, rising to 100 for the best country on record, instead of 100 for every country past the benchmark. Four macro-security components (income, fragility, debt risk, concentration) are now published on their own, alongside the combined index. Agriculture aid is measured against national income in constant 2022 dollars on both sides of the ratio. Debt risk now requires all three input ratios; a partial set shows no score." },
+  { date: "2026-12-30", text: "Forecasts to 2027 for 20 of 32 indicators, each with High, Medium or Low confidence. Agriculture aid and national income are now both in 2024 dollars, which changes the aid score in 136 countries. Several indicator names and units are corrected: the indicator named malnutrition measures overweight in children under 5. The country panel no longer estimates a socio-economic score from indicators that do not count toward it." },
+  { date: "2026-11-03", text: "Every benchmark-based indicator now scores on a soft floor: 75 at the benchmark, rising to 100 for the best country on record, instead of 100 for every country past the benchmark. Four macro-security components (income, fragility, debt risk, concentration) are now published on their own, alongside the combined index. Agriculture aid is measured against national income adjusted for inflation. Debt risk now requires all three input ratios; a partial set shows no score." },
   { date: "2026-10-19", text: "Renewable energy and family planning now score against a floor: 0 at or below the benchmark (a 20% share; the 77.2% global average), rising to 100 for the best country on record." },
   { date: "2026-10-15", text: "Independent check: we rebuilt every published score from the raw source files. 97,038 of 97,038 match." },
   { date: "2026-10-15", text: "We fixed four publishing problems: aid without national income, city-only rows, a retired country code and a dropped survey year." },

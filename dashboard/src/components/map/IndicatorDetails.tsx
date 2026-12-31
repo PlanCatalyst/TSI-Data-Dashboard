@@ -1,14 +1,17 @@
 // The numbers and method behind one indicator card, shown in its info pop-over.
 import type { ReactNode } from "react";
 
-import { BENCHMARK_RULE_NOTE } from "../../content/data-notes";
+import { WHY_LINKS } from "../../content/about/links";
+import { topScoreNote } from "../../content/data-notes";
 import {
-  ABOUT_FORECASTING_ANCHOR,
+  CONFIDENCE_TEXT,
   HELD_BACK_COPY,
   UX_UNAVAILABLE_COPY,
   bandPercent,
+  confidenceReasons,
   formatChance,
   outlookBandPoints,
+  outlookConfidence,
   outlookSentence,
 } from "../../data/contract/projections";
 import { trendDelta } from "../../data/contract/selectors";
@@ -37,11 +40,14 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
   const end = band[band.length - 1];
   const sentence = outlookSentence(record, outlook?.materialChange ?? null);
   const pct = bandPercent(outlook?.bandLevel);
+  const level = outlook?.confidence ? outlookConfidence(record) : null;
+  const reasons = confidenceReasons(record, outlook?.confidence);
 
   const firstIdx = series.findIndex((v) => v != null);
   const latestIdx = series.reduce<number>((at, v, i) => (v != null ? i : at), -1);
   const delta = trendDelta(series);
-  const atTop = series.some((v) => v === 100) || band.some((p) => p.value === 100);
+  const reachesTop = series.some((v) => v === 100) || band.some((p) => p.value === 100);
+  const topNote = reachesTop ? topScoreNote(indicator.key) : null;
 
   const rows: Array<[string, ReactNode]> = [];
   if (latestIdx >= 0) rows.push([`Score in ${years[latestIdx]}`, series[latestIdx]]);
@@ -56,6 +62,8 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
     );
   }
 
+  if (level) rows.push(["Confidence", CONFIDENCE_TEXT[level]]);
+
   const lastYear = years[years.length - 1];
   const allYears = years.slice(Math.max(0, firstIdx));
   for (let y = lastYear + 1; end && y <= end.year; y++) allYears.push(y);
@@ -65,7 +73,7 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
       {sentence && <p>{sentence}</p>}
       {outlook?.status === "held_back" && (
         <p>
-          {HELD_BACK_COPY}. <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we test forecasts" />
+          {HELD_BACK_COPY}. <WhyLink to={WHY_LINKS.forecastTest} label="How we test forecasts" />
         </p>
       )}
       {outlook?.status === "forecast" && record?.status === "unavailable" && <p>{UX_UNAVAILABLE_COPY}</p>}
@@ -79,6 +87,14 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
           ))}
         </dl>
       )}
+      {reasons.length > 0 && (
+        <ul className="info-pop-reasons">
+          {reasons.map((r) => (
+            <li key={r.id}>{r.sentence}</li>
+          ))}
+        </ul>
+      )}
+      {level && <WhyLink to={WHY_LINKS.forecastConfidence} label="How we rate confidence" />}
       {end && (
         <IndicatorChart
           label={`${indicator.label}: all years`}
@@ -93,12 +109,12 @@ export function IndicatorDetails({ indicator, series, years, color, outlook }: P
         Measured as: {indicator.unit}. Source: {indicator.source}
         {indicator.sdg != null && `, SDG ${indicator.sdg}`}.
       </p>
-      {atTop && (
+      {topNote && (
         <p className="info-pop-meta">
-          {BENCHMARK_RULE_NOTE} <WhyLink to="flat-at-100" />
+          {topNote.text} <WhyLink to={topNote.to} />
         </p>
       )}
-      {end && <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we forecast" />}
+      {end && <WhyLink to={WHY_LINKS.forecastMethod} label="How we forecast" />}
     </>
   );
 }

@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { CANDOUR, visibleDecisions, visibleIssues, type DecisionStatus } from "../../../../content/about";
 import { Segmented } from "../../../../components/controls/Segmented";
 import { Disclosure } from "../../../../components/controls/Disclosure";
 import { StatusChip } from "../StatusChip";
+import { useWiki } from "../WikiContext";
 
 type Filter = "all" | DecisionStatus;
 
@@ -17,7 +18,15 @@ type Filter = "all" | DecisionStatus;
 export function DecisionsLog() {
   const all = useMemo(() => visibleDecisions().slice().sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)), []);
   const [filter, setFilter] = useState<Filter>("all");
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const { linkedDecision } = useWiki();
+  const [open, setOpen] = useState<Record<string, boolean>>(linkedDecision ? { [linkedDecision.id]: true } : {});
+
+  // A link to a decision opens its row, whatever filter hid it.
+  useEffect(() => {
+    if (!linkedDecision) return;
+    setFilter("all");
+    setOpen((m) => ({ ...m, [linkedDecision.id]: true }));
+  }, [linkedDecision]);
 
   const count = (s: DecisionStatus) => all.filter((d) => d.status === s).length;
   const rows = filter === "all" ? all : all.filter((d) => d.status === filter);
@@ -78,7 +87,7 @@ export function DecisionsLog() {
                 ) : null}
                 <dd>
                   <Link to={`/about/${d.section}`} className="wiki-xref">
-                    Read the section
+                    Read the explanation
                   </Link>
                 </dd>
               </dl>

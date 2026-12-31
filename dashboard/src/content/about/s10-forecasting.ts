@@ -32,6 +32,9 @@ export const section: SectionContent = {
     "track record",
     "chance",
     "probability",
+    "confidence",
+    "high confidence",
+    "low confidence",
   ],
   answer: [
     "For each country and indicator with enough recent data, we extend the recent movement of the series to {outlookYear}. The [[forecast-band|forecast band]] is the range that held the later value {bandLevel} of the time when we tested the same method on past years.",
@@ -75,12 +78,22 @@ export const section: SectionContent = {
       ],
     },
     {
+      id: "forecast-confidence",
+      heading: "How confidence is rated",
+      body: [
+        "The [[confidence]] level says how much an Improving, Steady or Worsening label can be relied on. It is High, Medium or Low. Uncertain has no level because it names no direction.",
+        "An Improving or Worsening label has four checks. The chance of the label is {confidenceMinChance} or more. In tests on past years, the indicator's average error was at least {confidenceMinGain} smaller than that of a forecast of no change. The range at the outlook year is {confidenceMaxRange} or less. In the last {confidenceRecentYears}, the score did not move more between two published years than it is forecast to move. High misses none of the four, Medium misses one, and Low misses two or more.",
+        "A Steady label has two checks. For High, its chance is {confidenceSteadyChance} or more and its range is {confidenceMaxRange} or less. For Medium, the range is within the same limit and the chance is lower, but still {confidenceMinChance} or more. Every other Steady label is Low.",
+        "We tested the levels on past years. We made each forecast again from {confidenceYearsBefore} before the end of its series and compared the label with the value published later. The label was right for {confidenceHighShare} of High, {confidenceMediumShare} of Medium and {confidenceLowShare} of Low forecasts.",
+      ],
+    },
+    {
       id: "forecast-test",
       heading: "The publish test",
       body: [
         "Forecasts are more accurate for some indicators than for others, so we test each indicator before we publish its forecasts.",
-        "An indicator passes when two things are true on the countries the calibration was not fitted on. Its band held the later value between {hitRateLow} and {hitRateHigh} of the time. Its average error is no more than {maxErrorVsNoChange} larger than the error of a forecast that assumes no change.",
-        "An indicator that fails is [[held-back|held back]]. Every country shows \"Not forecast\" for it, with a link to this section. The table above lists the result for each indicator.",
+        "An indicator passes when three things are true. On the countries the calibration was not fitted on, its band held the later value between {hitRateLow} and {hitRateHigh} of the time. On the same countries, its average error is no more than {maxErrorVsNoChange} larger than the error of a forecast that assumes no change. For at least half of the countries, its range at the outlook year is no narrower than in any earlier forecast year.",
+        "An indicator that fails is [[held-back|held back]]. An indicator with too few past values to test is also held back. Every country shows \"Not forecast\" for it, with a link to this section. The table above lists the result for each indicator.",
         "Within a published indicator, one country's series can still have no forecast if it fails a quality check. That country shows that its forecast is unavailable.",
         "This release publishes forecasts for {forecastPublished} of {forecastIndicators} indicators.",
       ],
@@ -108,7 +121,7 @@ export const section: SectionContent = {
   ],
   dashboardLink: { label: "Open the map", to: "/map" },
   provenance: {
-    updated: "2026-12-14",
+    updated: "2026-12-30",
     decisionIds: ["forecast-band-level", "forecast-material-change", "forecast-momentum-model", "forecast-publish-test"],
   },
 };
@@ -151,8 +164,8 @@ export const LABEL_SCALE: { id: string; outlook: OutlookClass; chip: string; rul
     id: "held-back",
     outlook: "none",
     chip: "Not forecast",
-    rule: "The indicator failed the publish test, so no country has a forecast for it.",
-    plain: "The indicator failed the publish test, so no country has a forecast for it.",
+    rule: "The indicator failed the publish test or has too few past values to test, so no country has a forecast for it.",
+    plain: "The indicator failed the publish test or has too few past values to test, so no country has a forecast for it.",
   },
   {
     id: "unavailable",
@@ -170,6 +183,11 @@ export const FORECAST_VISUAL_COPY = {
   illustrative:
     "Illustrative series made up for this example. Its widening factor is also an example. The real factor is set for each indicator at each update.",
   tableLead:
-    "An indicator is published when its hit rate is between {hitRateLow} and {hitRateHigh} and its error is no more than {maxErrorVsNoChange} above a forecast of no change.",
+    "An indicator is published when its hit rate is between {hitRateLow} and {hitRateHigh} and its error is no more than {maxErrorVsNoChange} above a forecast of no change. For at least half of its countries, its range must also not get narrower for later years.",
+  confidenceLead:
+    "Each Improving, Steady or Worsening label has a [[confidence]] level. The level depends on how many of these checks the forecast passes.",
+  cameTrueLead:
+    "We made each forecast again from {confidenceYearsBefore} before the end of its series. The table gives the share of labels that were right, and how many we tested.",
+  exampleLead: "This is one of the Improving or Worsening forecasts in this release that miss the most checks.",
   off: "The method is described in the text above and in the detail below.",
 } as const;

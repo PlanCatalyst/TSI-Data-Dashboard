@@ -5,10 +5,10 @@ import {
   basketSeries,
   computePillarTimeseries,
   computeSubdomainScores,
+  indicatorStatusOf,
   trendDelta,
 } from "../../data/contract/selectors";
 import {
-  ABOUT_FORECASTING_ANCHOR,
   OUTLOOK_LOAD_ERROR_COPY,
   OUTLOOK_LOAD_ERROR_TITLE,
   bandPercent,
@@ -23,6 +23,7 @@ import {
   pillarScoreContext,
   type PillarScoreContext,
 } from "../../data/contract/score-context";
+import { WHY_LINKS } from "../../content/about/links";
 import { SCORE_INTERPRETATION_NOTE_SHORT } from "../../content/data-notes";
 import { WhyLink } from "../scores/WhyLink";
 import { OVERALL_SERIES_KEY, seriesColor } from "../scores/series-color";
@@ -118,6 +119,7 @@ export function MapDetailPanel({
         outlookYear: meta.projections.outlookYear ?? null,
         bandLevel: meta.projections.bandLevel ?? null,
         materialChange: meta.projections.materialChange ?? null,
+        confidence: meta.projections.confidence ?? null,
       };
     }
     return out;
@@ -199,7 +201,7 @@ export function MapDetailPanel({
     );
   }
 
-  const overall = overallContext(country);
+  const overall = overallContext(country, meta);
   const observedThrough = meta.years[meta.years.length - 1];
   const firstYear = meta.years[0] ?? null;
   const bandPct = bandPercent(meta.projections.bandLevel);
@@ -254,7 +256,7 @@ export function MapDetailPanel({
                 years={meta.years}
                 color={seriesColor(picked.pillar)}
                 outlook={miniOutlooks?.[picked.key]}
-                status={country.indicatorStatus?.[picked.key]}
+                status={indicatorStatusOf(country, picked.key)}
               />
             </div>
           </section>
@@ -301,7 +303,7 @@ export function MapDetailPanel({
                     {bandPct != null ? ` ${bandPct}% of` : " most"} past outcomes fell when the method was tested on
                     earlier years.
                   </p>
-                  <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we forecast" />
+                  <WhyLink to={WHY_LINKS.forecastMethod} label="How we forecast" />
                 </InfoPopover>
               )}
             </div>
@@ -356,7 +358,7 @@ export function MapDetailPanel({
                         iso3={country.iso3}
                         years={meta.years}
                         outlooks={miniOutlooks}
-                        indicatorStatus={country.indicatorStatus}
+                        country={country}
                       />
                     ))}
                   </div>
@@ -369,7 +371,7 @@ export function MapDetailPanel({
 
       <div className="src-note" data-reveal="4">
         Sources: {Array.from(new Set(meta.indicators.map((i) => i.source))).join(", ")}.
-        {" "}{SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to="flat-at-100" /> Generated{" "}
+        {" "}{SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to={WHY_LINKS.latestYear} /> Generated{" "}
         {new Date(meta.generatedAt).toLocaleDateString()}.
       </div>
     </aside>

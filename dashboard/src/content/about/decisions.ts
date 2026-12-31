@@ -27,7 +27,7 @@ export const DECISIONS: Decision[] = [
     id: "benchmark-rule",
     title: "Countries past the benchmark spread out, not all at 100",
     consideration: "Each indicator is scored against a benchmark. A country already past the benchmark had no gap left to measure, so every such country used to score 100 and tie.",
-    decision: "A country right at the benchmark sits near 75. Better countries spread upward from there, with the best country on record at 100. The tie is gone; only the single best performer sits at the top.",
+    decision: "A country right at the benchmark sits near 75. Better countries spread upward from there, with the best country on record at 100. Only countries at the best value on record score 100.",
     why: "The tie hid real improvement past the benchmark. We chose this over ranking every country against every other, since it keeps our benchmark framing while still showing differences between better performers.",
     date: "2026-11-03",
     status: "locked",
@@ -43,7 +43,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-02"],
-    section: "choosing-the-number",
+    section: "selection-rules",
   },
   {
     id: "national-totals-only",
@@ -54,7 +54,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-11"],
-    section: "choosing-the-number",
+    section: "urban-only",
   },
   {
     id: "basket-rule",
@@ -65,7 +65,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-03"],
-    section: "pillars",
+    section: "basket",
   },
   {
     id: "regional-gaps",
@@ -76,7 +76,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-04"],
-    section: "odd-charts",
+    section: "oddity-regional-gaps",
   },
   {
     id: "indicator-count-badge",
@@ -87,7 +87,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-05"],
-    section: "pillars",
+    section: "n-of-m",
   },
   {
     id: "no-invented-scores",
@@ -98,7 +98,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-06"],
-    section: "checks",
+    section: "validation-rules",
   },
   {
     id: "aid-needs-gdp",
@@ -109,18 +109,18 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-10"],
-    section: "choosing-the-number",
+    section: "aid-income",
   },
   {
     id: "aid-gdp-source",
     title: "No second income source for countries without one",
     consideration: "A few countries (for example North Korea, Eritrea, South Sudan, Yemen and Cuba in recent years) have no national income figure in the current source.",
-    decision: "They show no agriculture aid score when their last figure is more than three years old. We will not pull income from a second source to fill them in.",
+    decision: "They show no agriculture aid score when they have no figure within three years of the price year of the aid. We will not pull income from a second source to fill them in.",
     why: "Mixing two income-measurement methods inside one ratio would make the ratio mean something different for those countries than for everyone else.",
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-10"],
-    section: "missing-data",
+    section: "aid-income",
   },
   {
     id: "country-codes",
@@ -131,7 +131,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-12"],
-    section: "choosing-the-number",
+    section: "codes-and-labels",
   },
   {
     id: "survey-years",
@@ -142,7 +142,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-13"],
-    section: "choosing-the-number",
+    section: "codes-and-labels",
   },
   {
     id: "overall-core-pillars",
@@ -153,7 +153,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: [],
-    section: "missing-data",
+    section: "overall-blank",
   },
   {
     id: "population-density",
@@ -164,7 +164,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-09-17",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-bands",
   },
   {
     id: "renewables-benchmark",
@@ -175,7 +175,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-16",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-relative",
   },
   {
     id: "contraception-benchmark",
@@ -186,7 +186,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-16",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-relative",
   },
   {
     id: "aid-income-basis",
@@ -197,7 +197,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-goal",
   },
   {
     id: "debt-risk-input",
@@ -208,7 +208,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-14"],
-    section: "checks",
+    section: "what-it-found",
   },
   {
     id: "lumpy-aid",
@@ -219,18 +219,18 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-08"],
-    section: "odd-charts",
+    section: "oddity-jagged-aid",
   },
   {
     id: "small-populations",
     title: "Rates in very small countries swing",
-    consideration: "With a population of a few thousand, a handful of cases moves a rate by hundreds per 100,000.",
+    consideration: "With a population of a few thousand, a handful of cases moves a rate by tens per 100,000.",
     decision: "We show it as published. We will not apply a minimum-population rule.",
     why: "The numbers are real. Hiding small countries would remove them from the picture rather than explain what is in it.",
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-09"],
-    section: "odd-charts",
+    section: "oddity-small-country",
   },
   {
     id: "forecast-band-level",
@@ -241,7 +241,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-calibration",
   },
   {
     id: "forecast-material-change",
@@ -252,7 +252,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-labels",
   },
   {
     id: "forecast-momentum-model",
@@ -263,18 +263,18 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-model",
   },
   {
     id: "forecast-publish-test",
     title: "Each indicator passes a test before its forecasts are published",
     consideration: "Forecasts are more accurate for some indicators than for others. One accuracy figure for all indicators hides the weak ones.",
-    decision: "An indicator is published only when two tests pass on countries the calibration was not fitted on. Its band held the later value within 5 points of the stated level, and its average error is no more than 10% larger than the error of a forecast of no change. An indicator that fails is held back. Every country shows \"Not forecast\" for it.",
+    decision: "An indicator is published only when three tests pass. On countries the calibration was not fitted on, its band held the later value within 5 points of the stated level, and its average error is no more than 10% larger than the error of a forecast of no change. For at least half of its countries, the range at the outlook year is no narrower than in any earlier forecast year. An indicator that fails, or that has too few past values to test, is held back. Every country shows \"Not forecast\" for it.",
     why: "A reader can rely on an outlook only if its own indicator was tested. The forecasting section lists each indicator's result, so a held back indicator is visible and the reason is stated.",
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-test",
   },
   {
     id: "refresh-cycle",
@@ -285,7 +285,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-07-07",
     status: "locked",
     issues: [],
-    section: "sources",
+    section: "refresh",
   },
 ];
 

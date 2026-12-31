@@ -11,7 +11,7 @@ const BANDS: Band[] = [
   { key: "severe", label: "Severe need", from: 0, to: 24, meaning: "Far from the benchmarks. The first place to look for where need is greatest." },
   { key: "high", label: "High need", from: 25, to: 49, meaning: "Well short of the benchmarks on most measures." },
   { key: "moderate", label: "Moderate need", from: 50, to: 74, meaning: "Close to some benchmarks and short of others." },
-  { key: "low", label: "Low need", from: 75, to: 100, meaning: "At or near the benchmarks. Less need, not no need." },
+  { key: "low", label: "Low need", from: 75, to: 100, meaning: "At or past the benchmarks on most measures. Some need can remain." },
 ];
 
 /**

@@ -6,7 +6,7 @@
  * resolved by app/routes/about/rich.tsx:
  *
  *   [[basket]] or [[basket|basket rule]]   glossary term with a hover definition
- *   ((scoring|how scores work))            link to another About section
+ *   ((scoring|how scores work))            link to another About section or detail block
  *   {countries}                            live fact from the loaded contract
  *
  * The fact names are listed in app/routes/about/facts.ts. Forecast method
@@ -71,7 +71,7 @@ export type Decision = {
   status: DecisionStatus;
   /** Internal issue ids. Shown only when CANDOUR is "full". */
   issues: string[];
-  /** Section that explains it. */
+  /** Id of the text that explains it: a section, a detail block or `oddity-<id>`. */
   section: string;
 };
 
@@ -79,6 +79,6 @@ export type GlossaryEntry = {
   id: string;
   term: string;
   definition: string;
-  /** Section that explains it in full. */
+  /** Id of the section or detail block that explains it in full. */
   section?: string;
 };

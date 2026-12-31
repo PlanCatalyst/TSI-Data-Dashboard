@@ -9,7 +9,7 @@ type SortKey = "label" | "pillar" | "source" | "family";
 type Row = { key: string; label: string; pillar: string; source: string; unit: string; family: string; bench: string };
 
 /**
- * All 28 indicators: where each comes from, what it is measured in, how it is
+ * Every indicator: where each comes from, what it is measured in, how it is
  * scored and against what. Labels, pillars and sources come from the
  * published framework; families and benchmarks from the scoring methodology.
  */

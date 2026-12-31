@@ -4,7 +4,7 @@ export const section: SectionContent = {
   id: "scoring",
   number: 4,
   title: "How we score each indicator",
-  keywords: ["formula", "benchmark", "ratio", "gap", "goal", "index", "bands", "threshold", "28 indicators", "table", "density", "renewable", "family planning", "floor", "relative"],
+  keywords: ["formula", "benchmark", "ratio", "gap", "goal", "index", "bands", "threshold", "table", "density", "renewable", "family planning", "floor", "relative"],
   answer: [
     "Each [[indicator]] becomes a score from 0 to 100 using one of six formulas, depending on what the source measures. Four compare the value with a [[benchmark]] we set, one takes an index that is already on 0 to 100, and one sorts population density into bands.",
     "Drag the value on any curve below to see the score move.",
@@ -14,15 +14,15 @@ export const section: SectionContent = {
       id: "family-ratio",
       heading: "Ratio to a threshold",
       body: [
-        "For measures where lower is better, such as tuberculosis cases per 100,000 people. A country at the benchmark scores 100. A country at twice the benchmark scores 50, and at four times it scores 25. In short, the score is the benchmark divided by the value, capped at 100.",
-        "Fourteen indicators use it, including child mortality, stunting, anemia, food insecurity, poverty and the Gender Inequality, climate vulnerability and Multidimensional Poverty indexes.",
+        "For measures where lower is better, such as tuberculosis cases per 100,000 people. A country at the benchmark scores 75. Above the benchmark, the score is 75 times the benchmark divided by the value, so twice the benchmark scores 37.5 and four times scores about 19. Below the benchmark, the score rises evenly from 75 to 100, which is the best value on record. ((the-soft-floor|The soft floor)) explains why.",
+        "Fourteen indicators use it, including child mortality, stunting, anaemia, food insecurity, poverty and the Gender Inequality, climate vulnerability and Multidimensional Poverty indexes.",
       ],
     },
     {
       id: "family-gap",
       heading: "Gap to a coverage benchmark",
       body: [
-        "For coverage measures where higher is better, such as the share of people with electricity. We look at the gap, which is 100 minus coverage. The closer a country's gap is to the benchmark gap, the higher its score. In short, the score is the benchmark gap divided by the country's gap, capped at 100.",
+        "For coverage measures where higher is better, such as the share of people with electricity. We look at the gap, which is 100 minus coverage. A country at the benchmark scores 75. Below it, the score is 75 times the benchmark gap divided by the country's gap. Above it, the score rises evenly from 75 to 100, which is full coverage.",
         "Five indicators use it: safe water, sanitation, electricity, clean fuels and financial accounts.",
       ],
     },
@@ -39,14 +39,15 @@ export const section: SectionContent = {
       id: "family-goal",
       heading: "Share of a goal",
       body: [
-        "We use this once, for aid to agriculture. We first turn aid into a share of the country's national income, then compare it with a goal of 2%. At 2% or more the score is 100, at 1% it is 50, and with no aid it is 0.",
+        "We use this once, for aid to agriculture. We first turn aid into a share of the country's national income, then compare it with a goal of 2%. Both amounts are in the dollars of the same fixed year, so inflation does not change the share. At 2% the score is 75, at 1% it is 37.5, and with no aid it is 0. Above 2% the score rises evenly to 100, which is the highest share on record, about 16%.",
       ],
     },
     {
       id: "family-index",
       heading: "Index already on 0 to 100",
       body: [
-        "Five sources already publish a score from 0 to 100 where higher is better: essential health service coverage, health emergency preparedness, sustainable agriculture, government effectiveness and the macro-economic performance index. For these we use the value as it is, with no benchmark.",
+        "Five sources already publish a score from 0 to 100 where higher is better: essential health service coverage, health emergency preparedness, sustainable agriculture, government effectiveness and the macro-economic performance index. For these we use the value as it is, with no benchmark. A score of 100 is the top of the index's own scale.",
+        "The macro-economic performance index has four parts: income, fragility, debt risk and non-concessional debt. We also show each part on its own 0 to 100 scale. The parts do not count toward the pillar score a second time.",
       ],
     },
     {

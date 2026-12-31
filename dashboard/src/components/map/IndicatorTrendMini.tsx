@@ -1,6 +1,8 @@
-import type { Indicator, IndicatorStatus, OutlookRecord } from "../../data/contract/types";
+import type { Indicator, IndicatorStatus, MetaConfidence, OutlookRecord } from "../../data/contract/types";
 import { describeIndicatorStatus } from "../../content/data-notes";
+import { WHY_LINKS } from "../../content/about/links";
 import { WhyLink } from "../scores/WhyLink";
+import { ConfidenceTag } from "../scores/ConfidenceTag";
 import { OutlookChip } from "../scores/OutlookChip";
 import { InfoPopover } from "../controls/InfoPopover";
 import { trendBucket, trendDelta } from "../../data/contract/selectors";
@@ -19,6 +21,8 @@ export type MiniOutlook = {
   bandLevel: number | null;
   /** Points a score must move to count as higher or lower. */
   materialChange: number | null;
+  /** Thresholds behind the confidence levels; null when the release has none. */
+  confidence: MetaConfidence | null;
 };
 
 type Props = {
@@ -106,7 +110,8 @@ export function IndicatorTrendMini({ indicator, series, years, color, outlook = 
         {latest == null ? (
           <p className="ind-empty">
             {noForecast && <strong>No forecast. </strong>}
-            {statusNote ?? "This country has no data for this indicator."} <WhyLink to="blank-kinds" />
+            {statusNote ?? "This country has no data for this indicator."}{" "}
+            <WhyLink to={statusNote ? WHY_LINKS.blankKinds : WHY_LINKS.noSourceValue} />
           </p>
         ) : (
           <IndicatorChart
@@ -121,6 +126,11 @@ export function IndicatorTrendMini({ indicator, series, years, color, outlook = 
             band={band}
             chartYears={chartYears}
           />
+        )}
+        {published && outlook?.confidence && latest != null && !noForecast && (
+          <div className="ind-conf">
+            <ConfidenceTag record={record} rules={outlook.confidence} />
+          </div>
         )}
         {noForecast && latest != null && (
           <p className="ind-empty ind-note">

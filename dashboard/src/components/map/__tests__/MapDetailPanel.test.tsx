@@ -62,7 +62,7 @@ describe("Country panel outlooks", () => {
     expect(within(held).getByText("Not forecast")).toBeInTheDocument();
     const details = openDetails("mmr");
     expect(within(details).getByText(new RegExp(HELD_BACK_COPY))).toBeInTheDocument();
-    expect(within(details).getByRole("link", { name: "How we test forecasts" })).toHaveAttribute("href", "/about/forecasting");
+    expect(within(details).getByRole("link", { name: "How we test forecasts" })).toHaveAttribute("href", "/about/forecast-test");
 
     // The published indicator in the same sub-domain draws its band, median and chip.
     const published = chart("u5mr");

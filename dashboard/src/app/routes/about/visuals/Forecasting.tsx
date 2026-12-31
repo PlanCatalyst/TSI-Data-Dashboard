@@ -10,12 +10,13 @@ import { forecastSettings, percent, type ForecastSettings } from "../facts";
 import { Rich } from "../rich";
 import { ShowAsTable } from "../ShowAsTable";
 import { useWiki } from "../WikiContext";
-import { indicatorLabel, shortLabel } from "./data";
+import { ConfidenceRating } from "./ConfidenceRating";
+import { errorText, indicatorLabel, shortLabel } from "./data";
 import { bandZ, chances, labelFor, momentumForecast } from "./forecastMath";
 
 /**
- * Visual for "How we forecast": the interactive explainer, the label scale and
- * the per-indicator test table. Every method number comes from
+ * Visual for "How we forecast": the interactive explainer, the label scale, the
+ * confidence checks and the per-indicator test table. Every method number comes from
  * meta.projections; with forecasts off, only the label scale shows, in words.
  */
 
@@ -196,19 +197,13 @@ function LabelScale({ on }: { on: boolean }) {
 const FAILED: Record<NonNullable<IndicatorForecastStatus["failedTest"]>, string> = {
   hit_rate: "band test",
   error_vs_no_change: "error test",
+  range_narrows: "range test",
   insufficient_checks: "too few checks",
 };
 
 function statusText(e: IndicatorForecastStatus): string {
   if (e.status === "forecast") return "Published";
   return e.failedTest ? `Held back: ${FAILED[e.failedTest]}` : "Held back";
-}
-
-function errorText(v: number | null): string {
-  if (v === null) return "No checks";
-  const pct = Math.round(Math.abs(v) * 100);
-  if (pct === 0) return "Same as no change";
-  return v < 0 ? `${pct}% lower` : `${pct}% higher`;
 }
 
 function trackText(e: IndicatorForecastStatus): string {
@@ -280,6 +275,7 @@ export function Forecasting() {
         </p>
       )}
       <LabelScale on={settings !== null} />
+      {settings && meta.projections.confidence ? <ConfidenceRating meta={meta} rules={meta.projections.confidence} /> : null}
       {settings ? <IndicatorTable meta={meta} /> : null}
     </div>
   );

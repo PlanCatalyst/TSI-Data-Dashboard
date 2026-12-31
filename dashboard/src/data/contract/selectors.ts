@@ -1,6 +1,7 @@
 import type {
   CountriesPayload,
   CountryPayload,
+  IndicatorStatus,
   MetaPayload,
   TimeseriesPayload,
 } from "./types";
@@ -120,6 +121,11 @@ export function basketSeries(members: Array<Array<number | null>>, length: numbe
   });
 }
 
+/** The pillars an overall score needs. Socio-economic performance is optional (contract section 6). */
+export function corePillars(meta: MetaPayload): MetaPayload["pillars"] {
+  return meta.pillars.filter((p) => p.key !== "pri");
+}
+
 export function computePillarTimeseries(
   country: CountryPayload,
   timeseries: TimeseriesPayload,
@@ -175,4 +181,20 @@ export function trendBucket(delta: number | null, threshold = 3): TrendBucket {
   if (delta > threshold) return "up";
   if (delta < -threshold) return "down";
   return "flat";
+}
+
+/** Parts of the macro index built from debt data, which only World Bank borrowers report. */
+const MACRO_DEBT_PARTS: ReadonlySet<string> = new Set(["mspi_debt", "mspi_conc"]);
+
+/**
+ * Status that explains a blank indicator (contract section 3.1). The payload
+ * marks the macro index only. Its two debt parts are blank for the same reason
+ * as the index, so they take its status.
+ */
+export function indicatorStatusOf(
+  country: Pick<CountryPayload, "indicatorStatus">,
+  key: string,
+): IndicatorStatus | null {
+  const status = country.indicatorStatus;
+  return status?.[key] ?? (MACRO_DEBT_PARTS.has(key) ? status?.mspi : null) ?? null;
 }

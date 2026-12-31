@@ -1,7 +1,17 @@
 // Indicator outlooks: pure helpers over projections.json and meta.projections
 // (docs/data-contract.md section 8). Every outlook surface (map, country
 // panel, Explore, Compare, About) reads outlooks through these functions.
-import type { MetaPayload, OutlookLabel, OutlookRecord, ProjectionsPayload } from "./types";
+import type {
+  ConfidenceReason,
+  CountryPayload,
+  Indicator,
+  MetaConfidence,
+  MetaPayload,
+  OutlookConfidence,
+  OutlookLabel,
+  OutlookRecord,
+  ProjectionsPayload,
+} from "./types";
 
 /** The one shared string for an unavailable series (contract section 8). */
 export const UX_UNAVAILABLE_COPY = "Forecast unavailable due to insufficient information." as const;
@@ -212,4 +222,119 @@ export function outlookBandPoints(record: OutlookRecord | null | undefined): Out
     points.push({ year, value: record.value[i], lo: record.lo[i], hi: record.hi[i] });
   });
   return points;
+}
+
+/** Labels that carry a confidence level. */
+export type RatedOutlook = Exclude<OutlookLabel, "uncertain">;
+export const RATED_OUTLOOKS: RatedOutlook[] = ["improving", "steady", "worsening"];
+export const CONFIDENCE_LEVELS: OutlookConfidence[] = ["high", "medium", "low"];
+export const CONFIDENCE_TEXT: Record<OutlookConfidence, string> = { high: "High", medium: "Medium", low: "Low" };
+
+/** The published confidence level; null for Uncertain, without a forecast and before schemaVersion 1.3.0. */
+export function outlookConfidence(record: OutlookRecord | null | undefined): OutlookConfidence | null {
+  return isForecast(record) && record.outlook !== "uncertain" ? record.confidence ?? null : null;
+}
+
+type ReasonText = {
+  id: ConfidenceReason;
+  /** For a tag, a tooltip row or a table cell. */
+  short: string;
+  /** For the indicator details. */
+  sentence: string;
+};
+
+/** Why a forecast is not High: the checks it missed, with thresholds from meta. Empty for High. */
+export function confidenceReasons(
+  record: OutlookRecord | null | undefined,
+  rules: MetaConfidence | null | undefined,
+): ReasonText[] {
+  if (!rules || !isForecast(record) || outlookConfidence(record) === null) return [];
+  const year = record.years[record.years.length - 1];
+  const text: Record<ConfidenceReason, () => Omit<ReasonText, "id">> = {
+    low_chance: () => {
+      const { chance } = leadingChance(record)!;
+      // Steady needs more for High than for Medium: name the next threshold up.
+      const needed = record.outlook === "steady" && chance >= rules.minChance ? rules.steadyHighChance : rules.minChance;
+      const limit = formatChance(needed);
+      // 0.8965 shows as 90% beside "below 90%", so give one decimal, rounded down.
+      if (formatChance(chance) === limit) {
+        const exact = `${(Math.floor(chance * 1000) / 10).toFixed(1)}%`;
+        return { short: `chance ${exact}, below ${limit}`, sentence: `The chance of this label is ${exact}, below ${limit}.` };
+      }
+      return { short: `chance below ${limit}`, sentence: `The chance of this label is below ${limit}.` };
+    },
+    small_gain: () => {
+      const gain = formatChance(rules.minGainVsNoChange);
+      return {
+        short: `under ${gain} better than no change`,
+        sentence: `In tests on past years, the average error for this indicator was not at least ${gain} smaller than that of a forecast of no change.`,
+      };
+    },
+    wide_range: () => ({
+      short: `range over ${rules.maxRange} points`,
+      sentence: `The range in ${year} covers more than ${rules.maxRange} points.`,
+    }),
+    recent_jump: () => ({
+      short: "recent jump larger than forecast",
+      sentence: `In the last ${rules.recentYears} years, the score moved more between two published years than it is forecast to move by ${year}.`,
+    }),
+  };
+  return (record.confidenceReasons ?? []).map((id) => ({ id, ...text[id]() }));
+}
+
+/** Legend counts per label and confidence level over the countries drawn. */
+export function legendConfidenceCounts(
+  payload: ProjectionsPayload | null | undefined,
+  indicatorKey: string,
+  drawnIso3: Iterable<string>,
+): Record<RatedOutlook, Record<OutlookConfidence, number>> {
+  const none = () => ({ high: 0, medium: 0, low: 0 });
+  const counts = { improving: none(), steady: none(), worsening: none() };
+  for (const iso3 of drawnIso3) {
+    const record = getOutlook(payload, iso3, indicatorKey);
+    const level = outlookConfidence(record);
+    if (level) counts[record!.outlook as RatedOutlook][level] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Largest change between two consecutive published scores in the
+ * `recentYears` years before `lastYear`, to 1 decimal: the contract's
+ * recent_jump check.
+ */
+export function largestRecentChange(
+  series: Array<number | null>,
+  years: number[],
+  lastYear: number,
+  recentYears: number,
+): number {
+  const scores = series.filter(
+    (v, i): v is number => v !== null && years[i] >= lastYear - recentYears && years[i] <= lastYear,
+  );
+  const changes = scores.slice(1).map((v, i) => Math.abs(v - scores[i]));
+  return Math.round(Math.max(0, ...changes) * 10) / 10;
+}
+
+export type ConfidenceExample = { country: CountryPayload; indicator: Indicator; record: OutlookRecord };
+
+/**
+ * The forecast About works through: the Improving or Worsening one that misses
+ * the most checks, then the first by country name and indicator order.
+ */
+export function confidenceExample(
+  payload: ProjectionsPayload | null | undefined,
+  meta: MetaPayload,
+  countries: CountryPayload[],
+): ConfidenceExample | null {
+  let best: ConfidenceExample | null = null;
+  for (const country of [...countries].sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const indicator of meta.indicators) {
+      const record = getOutlook(payload, country.iso3, indicator.key);
+      if (!record || record.outlook === "steady" || outlookConfidence(record) === null) continue;
+      const missed = record.confidenceReasons?.length ?? 0;
+      if (!best || missed > (best.record.confidenceReasons?.length ?? 0)) best = { country, indicator, record };
+    }
+  }
+  return best;
 }

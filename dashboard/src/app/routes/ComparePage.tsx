@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
+import { WHY_LINKS } from "../../content/about/links";
 import { WhyLink } from "../../components/scores/WhyLink";
 import { Segmented } from "../../components/controls/Segmented";
 import { useDashboardData } from "../../state/dashboard-context";
@@ -29,12 +30,14 @@ import {
 
 
 function PillarTrendChart({
-  pillar, series, years, note,
+  pillar, series, years, note, hasStatus = false,
 }: {
   pillar: Pillar;
   series: { iso3: string; name: string; color: string; data: (number | null)[] }[];
   years: number[];
   note?: string | null;
+  /** A selected country has an indicator marked out of scope or incomplete in this pillar. */
+  hasStatus?: boolean;
 }) {
   const [dotTip, setDotTip] = useState<{ x: number; y: number; yearIdx: number } | null>(null);
 
@@ -47,7 +50,7 @@ function PillarTrendChart({
       <div style={{ background: "var(--n-0)", border: "1px solid var(--n-200)", padding: "10px 12px", minHeight: 130, display: "flex", flexDirection: "column" }}>
         <div style={{ fontSize: 11, fontWeight: 700, color: seriesColor(pillar.key), marginBottom: 6 }}>{pillar.label}</div>
         <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", color: "var(--n-600)", fontSize: 11, fontStyle: "italic", lineHeight: 1.45, padding: "4px 6px" }}>
-          {note ?? NO_DATA_FOR_SELECTION} <WhyLink to="blank-kinds" />
+          {note ?? NO_DATA_FOR_SELECTION} <WhyLink to={hasStatus ? WHY_LINKS.blankKinds : WHY_LINKS.noSourceValue} />
         </div>
       </div>
     );
@@ -300,7 +303,7 @@ export function ComparePage() {
                 </div>
                 <div style={{ padding: "8px 0 10px" }}>
                   {(() => {
-                    const oc = overallContext(c);
+                    const oc = overallContext(c, meta);
                     return (
                       <div style={{ display: "grid", gridTemplateColumns: "80px 1fr", alignItems: "start", gap: 6, padding: "4px 12px" }}>
                         <span style={{ fontSize: 11, color: "var(--n-600)", paddingTop: 1 }}>Overall</span>
@@ -345,7 +348,7 @@ export function ComparePage() {
             sufficient indicator coverage. The trends and sub-domain breakdown below include
             every available indicator, so some detail may appear for pillars that do not yet
             have a published summary score. Blank values are missing data, never zero.
-            {" "}{SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to="flat-at-100" />
+            {" "}{SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to={WHY_LINKS.latestYear} />
           </p>
 
           {/* Trend charts */}
@@ -362,7 +365,8 @@ export function ComparePage() {
                   data: pillarTimeseries[c.iso3]?.[p.key] ?? meta.years.map(() => null),
                 }));
                 const note = deferredNoteForIndicators(indKeysByPillar[p.key] ?? []);
-                return <PillarTrendChart key={p.key} pillar={p} series={series} years={meta.years} note={note} />;
+                const hasStatus = selectedCountries.some(c => (indKeysByPillar[p.key] ?? []).some(k => (c.indicatorStatus?.[k]?.status ?? "scored") !== "scored"));
+                return <PillarTrendChart key={p.key} pillar={p} series={series} years={meta.years} note={note} hasStatus={hasStatus} />;
               })}
             </div>
             <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 10, fontSize: 11, color: "var(--n-600)" }}>

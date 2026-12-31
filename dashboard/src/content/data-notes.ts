@@ -1,3 +1,5 @@
+import { WHY_LINKS, type WhyTarget } from "./about/links";
+import { methodologyFor, type FamilyId } from "./about/methodology";
 import type { IndicatorStatus, IndicatorStatusValue } from "../data/contract/types";
 
 /**
@@ -79,30 +81,48 @@ export const NO_DATA_FOR_SELECTION =
 export const NO_DATA_IN_SNAPSHOT =
   "Not available in the current data snapshot.";
 
-/**
- * One sentence on the benchmark rule (requirements v2, AC1.5). Each
- * indicator is scored against a PlanCatalyst benchmark; a country already
- * better than the benchmark shows the top score for that indicator, so flat
- * lines at 100 are the rule, not a data gap. Update when a
- * scoring option is chosen (section 1.4).
- */
-export const BENCHMARK_RULE_NOTE =
-  "Each indicator is scored against a PlanCatalyst benchmark; a country already better than the benchmark shows 100 for it, which is why some lines sit flat at the top.";
+/** One sentence on how a benchmark becomes a score (soft floor, `scoring.below_benchmark`). */
+const BENCHMARK_RULE_NOTE =
+  "For most indicators, a country at the PlanCatalyst benchmark scores 75 and the best value on record scores 100.";
+
+const SPARSE_YEAR_NOTE =
+  "When the latest year rests on few indicators, a score can look better or worse than the full picture.";
 
 /**
  * Shared score-interpretation footnote shown on Map, Explore, and Compare so the
  * reading of every score is consistent across the product. Higher = more
- * favourable (lower need); partial coverage can inflate a sparse latest year;
+ * favourable (lower need); a sparse latest year can move a score either way;
  * the index is a need signal, not a conflict measure.
  */
 export const SCORE_INTERPRETATION_NOTE =
   "Scores run 0 to 100; higher means more favourable (lower development need). Need bands: 75 to 100 low, 50 to 74 moderate, 25 to 49 high, 0 to 24 severe. " +
   BENCHMARK_RULE_NOTE +
-  " Latest means the published value for the most recent year with data; All years means a client-side estimate when no published value exists. Partial coverage can inflate a sparse latest year (see the confidence flag). This index measures development need, not conflict.";
+  " Latest means the published value for the most recent year with data; All years means an estimate shown when no published value exists. " +
+  SPARSE_YEAR_NOTE +
+  " This index measures development need, not conflict.";
 
 /** Compact one-liner for tight spaces (map legend, card footers). */
 export const SCORE_INTERPRETATION_NOTE_SHORT =
-  "Higher means more favourable (lower need). " + BENCHMARK_RULE_NOTE + " Partial coverage may inflate sparse years.";
+  "Higher means more favourable (lower need). " + BENCHMARK_RULE_NOTE + " " + SPARSE_YEAR_NOTE;
+
+/** Why a score can reach 100, and where the About page explains it, by kind of scoring rule. */
+const TOP_SCORE_NOTE: Record<FamilyId, { text: string; to: WhyTarget }> = {
+  ratio: { text: BENCHMARK_RULE_NOTE, to: WHY_LINKS.topScoreBenchmark },
+  gap: { text: BENCHMARK_RULE_NOTE, to: WHY_LINKS.topScoreBenchmark },
+  goal: { text: BENCHMARK_RULE_NOTE, to: WHY_LINKS.topScoreBenchmark },
+  relative: {
+    text: "This indicator scores 0 at or below its benchmark, and the best value on record scores 100.",
+    to: WHY_LINKS.topScoreFloor,
+  },
+  bands: { text: "Every country in the lowest density band scores 100.", to: WHY_LINKS.topScoreBands },
+  index: { text: "The score is the index's own value, and 100 is the top of its scale.", to: WHY_LINKS.topScoreIndex },
+};
+
+/** The note shown with an indicator that reaches 100, or null for one with no methodology row. */
+export function topScoreNote(indicatorKey: string): { text: string; to: WhyTarget } | null {
+  const row = methodologyFor(indicatorKey);
+  return row ? TOP_SCORE_NOTE[row.family] : null;
+}
 
 /**
  * If every indicator under a pillar/subdomain is deferred-by-design, return the

@@ -38,7 +38,7 @@ export const STAGES: Stage[] = [
     id: "score",
     name: "Score",
     does: "We compare the value with the indicator's benchmark and turn it into a measure of need.",
-    record: "The benchmark is 40. Need is 1 minus 40 divided by 49, which is 18.4 on our working scale, where higher means more need.",
+    record: "The benchmark is 40 and scores 75. Brazil's value is worse, so its score is 75 times 40 divided by 49, which is 61.2. On our working scale, where higher means more need, that is 100 minus 61.2, or 38.8.",
   },
   {
     id: "check",
@@ -50,7 +50,7 @@ export const STAGES: Stage[] = [
     id: "publish",
     name: "Combine and publish",
     does: "We average into subdomains, pillars and the overall score, turn need into a score where higher is better, and write the three files the dashboard reads.",
-    record: "The flip is 100 minus 18.4, which is 81.6. That is the number on the dashboard.",
+    record: "The flip is 100 minus 38.8, which is 61.2. That is the number on the dashboard.",
   },
 ];
 
@@ -83,7 +83,7 @@ export const section: SectionContent = {
       id: "all-or-nothing",
       heading: "If a check fails",
       body: [
-        "If a check fails, we do not publish. The last good data stays on the dashboard, and we never publish half an update. ((checks|How we check the data)) lists what we look for.",
+        "If a check fails, we do not publish. The last good data stays on the dashboard, and we never publish half an update. ((validation-rules|What the checks look for)) lists each one.",
       ],
     },
     {

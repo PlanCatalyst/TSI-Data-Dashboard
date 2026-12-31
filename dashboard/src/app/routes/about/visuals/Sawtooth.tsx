@@ -11,8 +11,8 @@ type View = "before" | "after";
 
 /**
  * Brazil's adolescent births score. Before the one-row rule, each year took
- * whichever source row came first in the file: the 10 to 14 band (score 100)
- * or the 15 to 19 band (about 30). After it, only ages 15 to 19 are scored.
+ * whichever source row came first in the file: the 10 to 14 band (about 96)
+ * or the 15 to 19 band (19 to 33). After it, only ages 15 to 19 are scored.
  */
 export function Sawtooth() {
   const { meta } = useDashboardData();
@@ -40,7 +40,7 @@ export function Sawtooth() {
       />
       <p className="small">
         {view === "before"
-          ? "Even years came from the 10 to 14 band, about 3 births per 1,000, which scores 100. Odd years came from the 15 to 19 band, about 60 per 1,000, which scores about 30."
+          ? "Even years came from the 10 to 14 band, about 3 births per 1,000, which scores about 96. Odd years came from the 15 to 19 band, about 60 per 1,000, which scores about 25. Both lines use the scoring rule now in effect."
           : "One row per year, the 15 to 19 band the benchmark was written for. The line now follows the real decline."}
       </p>
       <ShowAsTable

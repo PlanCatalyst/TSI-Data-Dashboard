@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 
-import type { CountriesPayload, MetaPayload, TimeseriesPayload } from "../../../data/contract/types";
+import type { CountriesPayload, MetaPayload, ProjectionsPayload, TimeseriesPayload } from "../../../data/contract/types";
 import { OutlookProvider } from "../../../state/outlook-context";
 import { setOutlookIndicator } from "../../../state/outlook-session";
 import { makeCountries, makeMeta, makeProjections, makeTimeseries } from "../../../test/fixtures/outlooks";
@@ -38,8 +38,8 @@ export function resetHarness() {
   }));
 }
 
-export function stubFetchOk() {
-  const fn = vi.fn(async () => ({ ok: true, status: 200, json: async () => makeProjections() }) as Response);
+export function stubFetchOk(payload: ProjectionsPayload = makeProjections()) {
+  const fn = vi.fn(async () => ({ ok: true, status: 200, json: async () => payload }) as Response);
   vi.stubGlobal("fetch", fn);
   return fn;
 }
@@ -60,8 +60,8 @@ export function stubFetchPending() {
   return fn;
 }
 
-export function renderPage(ui: ReactElement, meta: MetaPayload = makeMeta()) {
-  dashboard.current = { meta, countries: makeCountries(), timeseries: makeTimeseries(), reload: async () => {} };
+export function renderPage(ui: ReactElement, meta: MetaPayload = makeMeta(), data: Partial<DashboardValue> = {}) {
+  dashboard.current = { meta, countries: makeCountries(), timeseries: makeTimeseries(), reload: async () => {}, ...data };
   return render(
     <MemoryRouter>
       <OutlookProvider meta={meta} baseUrl="/v1">

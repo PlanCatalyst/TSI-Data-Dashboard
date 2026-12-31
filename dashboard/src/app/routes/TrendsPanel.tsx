@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { regionColor, seriesColor } from "../../components/scores/series-color";
+import { WHY_LINKS } from "../../content/about/links";
 import { WhyLink } from "../../components/scores/WhyLink";
 import { Segmented } from "../../components/controls/Segmented";
 import { basketSeries } from "../../data/contract/selectors";
@@ -210,7 +211,7 @@ export function TrendsPanel({ filtered, regionLabel }: Props) {
       </div>
       <p className="small" style={{ margin: "var(--sp-2) 0 0" }}>
         Years where fewer than half of a region's countries report a value are not drawn.{" "}
-        <WhyLink to="odd-charts" />
+        <WhyLink to={WHY_LINKS.regionalGaps} />
       </p>
 
       {/* Sparklines grid */}

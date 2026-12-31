@@ -2,9 +2,11 @@
 // (held-back indicators would be a row of "Not forecast"), one column per
 // selected country, each cell an outlook chip. Scrolls sideways inside its own
 // container so the page never does.
+import { ConfidenceTag } from "../scores/ConfidenceTag";
 import { OutlookChip } from "../scores/OutlookChip";
 import { COUNTRY_PALETTE } from "../scores/series-color";
-import { ABOUT_FORECASTING_ANCHOR, DISABLED_COPY, forecastIndicators, getOutlook } from "../../data/contract/projections";
+import { DISABLED_COPY, forecastIndicators, getOutlook } from "../../data/contract/projections";
+import { WHY_LINKS } from "../../content/about/links";
 import { WhyLink } from "../scores/WhyLink";
 import type { CountryPayload, MetaPayload } from "../../data/contract/types";
 import { OutlookStateNote } from "./OutlookCells";
@@ -54,11 +56,15 @@ export function OutlookCompareTable({ meta, countries }: { meta: MetaPayload; co
                 ...g.items.map((ind) => (
                   <tr key={ind.key}>
                     <th scope="row">{ind.label}</th>
-                    {countries.map((c) => (
-                      <td key={c.iso3}>
-                        <OutlookChip record={getOutlook(data, c.iso3, ind.key)} />
-                      </td>
-                    ))}
+                    {countries.map((c) => {
+                      const record = getOutlook(data, c.iso3, ind.key);
+                      return (
+                        <td key={c.iso3}>
+                          <OutlookChip record={record} />
+                          <ConfidenceTag record={record} rules={meta.projections.confidence} />
+                        </td>
+                      );
+                    })}
                   </tr>
                 )),
               ])}
@@ -69,7 +75,7 @@ export function OutlookCompareTable({ meta, countries }: { meta: MetaPayload; co
       {status === "ready" && notForecast > 0 && (
         <p className="small outlook-note-text outlook-cmp-note">
           {notForecast === 1 ? "1 indicator is" : `${notForecast} indicators are`} not forecast in this release.{" "}
-          <WhyLink to={ABOUT_FORECASTING_ANCHOR} label="How we test forecasts" />
+          <WhyLink to={WHY_LINKS.forecastTest} label="How we test forecasts" />
         </p>
       )}
     </div>

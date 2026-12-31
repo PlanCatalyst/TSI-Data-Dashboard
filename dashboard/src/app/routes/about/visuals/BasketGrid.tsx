@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 
 import { seriesColor } from "../../../../components/scores/series-color";
-import { BASKET_MIN_PRESENCE, BASKET_WINDOW_YEARS, computePillarTimeseries, getCountryByIso3 } from "../../../../data/contract/selectors";
+import { BASKET_MIN_PRESENCE, BASKET_WINDOW_YEARS, computePillarTimeseries, corePillars, getCountryByIso3 } from "../../../../data/contract/selectors";
 import { useDashboardData } from "../../../../state/dashboard-context";
 import { LineChart, type Series } from "../charts";
 import { ShowAsTable } from "../ShowAsTable";
@@ -34,7 +34,7 @@ export function BasketGrid() {
     const basketPillars = computePillarTimeseries(country, timeseries, meta);
     const overallNew = Array.from({ length: n }, (_, i) => {
       // Overall needs the six core pillars; socio-economic performance (pri) joins the mean when present.
-      const core = meta.pillars.filter((p) => p.key !== "pri").map((p) => basketPillars[p.key][i]);
+      const core = corePillars(meta).map((p) => basketPillars[p.key][i]);
       if (!core.every((v) => v != null)) return null;
       const extra = basketPillars.pri?.[i];
       const vals = extra != null ? [...(core as number[]), extra] : (core as number[]);

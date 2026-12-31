@@ -16,11 +16,14 @@ import {
   defaultOutlookIndicator,
   getOutlook,
   forecastIndicators,
+  legendConfidenceCounts,
   outlookClass,
+  outlookConfidence,
   outlookLegendCounts,
   outlooksAvailable,
 } from "../../data/contract/projections";
 import type { CountryPayload } from "../../data/contract/types";
+import { WHY_LINKS } from "../../content/about/links";
 import { SCORE_INTERPRETATION_NOTE_SHORT } from "../../content/data-notes";
 import { WhyLink } from "../../components/scores/WhyLink";
 
@@ -81,7 +84,10 @@ export function MapPage() {
   const getFill = useMemo(
     () =>
       inOutlook
-        ? (c: CountryPayload, hatchUrl: string) => outlookFill(outlookClass(recordFor(c.iso3)), hatchUrl)
+        ? (c: CountryPayload, hatchUrl: string) => {
+            const record = recordFor(c.iso3);
+            return outlookFill(outlookClass(record), hatchUrl, outlookConfidence(record));
+          }
         : undefined,
     [inOutlook, recordFor],
   );
@@ -94,6 +100,7 @@ export function MapPage() {
               record={recordFor(c.iso3)}
               loaded={ready}
               bandLevel={meta?.projections.bandLevel ?? null}
+              rules={meta?.projections.confidence}
             />
           )
         : undefined,
@@ -102,6 +109,11 @@ export function MapPage() {
 
   const counts = useMemo(
     () => outlookLegendCounts(data, indicatorKey ?? "", drawnIso3),
+    [data, indicatorKey, drawnIso3],
+  );
+
+  const levels = useMemo(
+    () => legendConfidenceCounts(data, indicatorKey ?? "", drawnIso3),
     [data, indicatorKey, drawnIso3],
   );
 
@@ -163,7 +175,7 @@ export function MapPage() {
       </div>
 
       <div className={`map-layout${panelExpanded ? " panel-expanded" : ""}`}>
-        <div className="map-area-wrap">
+        <div className={`map-area-wrap${inOutlook ? " map-area-wrap--outlook" : ""}`}>
           <WorldChoropleth
             countries={countries}
             getScore={getScore}
@@ -187,6 +199,7 @@ export function MapPage() {
               indicator={indicator}
               state={outlooks.state}
               counts={counts}
+              levels={levels}
               onRetry={outlooks.request}
             />
           ) : (
@@ -203,13 +216,13 @@ export function MapPage() {
                 ))}
                 <div className="row">
                   <i style={{ background: "var(--map-null)" }} aria-hidden="true" />
-                  <span>No data</span>
+                  <span>No overall score</span>
                   <span />
                 </div>
               </div>
               <p className="small legend-help">Click a country to explore. Double-click to reset.</p>
               <p className="small legend-note">
-                {SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to="flat-at-100" />
+                {SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to={WHY_LINKS.latestYear} />
               </p>
             </div>
           )}

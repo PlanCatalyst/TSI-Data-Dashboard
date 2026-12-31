@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
 
-import type { CountriesPayload, MetaPayload, TimeseriesPayload } from "../../../data/contract/types";
+import type { CountriesPayload, MetaPayload, ProjectionsPayload, TimeseriesPayload } from "../../../data/contract/types";
 import { OutlookProvider } from "../../../state/outlook-context";
 import { setOutlookIndicator } from "../../../state/outlook-session";
 import { makeCountries, makeMeta, makeProjections, makeTimeseries } from "../../../test/fixtures/outlooks";
@@ -79,7 +79,7 @@ type ProjectionsMode = "ok" | "fail" | "pending";
  * Serves the world atlas and projections.json. `state.projections` can be
  * changed during a test (a failed fetch followed by a working retry).
  */
-export function stubFetch(mode: ProjectionsMode = "ok") {
+export function stubFetch(mode: ProjectionsMode = "ok", payload: ProjectionsPayload = makeProjections()) {
   const state = { projections: mode };
   const fn = vi.fn((url: string) => {
     if (url.includes("countries-110m.json")) {
@@ -87,7 +87,7 @@ export function stubFetch(mode: ProjectionsMode = "ok") {
     }
     if (state.projections === "pending") return new Promise<Response>(() => {});
     const ok = state.projections === "ok";
-    return Promise.resolve({ ok, status: ok ? 200 : 503, json: async () => makeProjections() } as Response);
+    return Promise.resolve({ ok, status: ok ? 200 : 503, json: async () => payload } as Response);
   });
   vi.stubGlobal("fetch", fn);
   return { state, fn, projectionCalls: () => fn.mock.calls.filter(([u]) => String(u).includes("projections.json")).length };

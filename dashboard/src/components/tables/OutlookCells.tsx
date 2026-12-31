@@ -1,9 +1,10 @@
 // Outlook cells for the Explore table and shared state notes for the Explore
 // and Compare outlook surfaces (docs/spec-forecasting.md, States).
 import { OUTLOOK_LOAD_ERROR_COPY, OUTLOOK_LOAD_ERROR_TITLE } from "../../data/contract/projections";
+import { ConfidenceTag } from "../scores/ConfidenceTag";
 import { OutlookChip } from "../scores/OutlookChip";
 import { expectedChange } from "../../data/contract/projections";
-import type { OutlookRecord } from "../../data/contract/types";
+import type { MetaConfidence, OutlookRecord } from "../../data/contract/types";
 import type { OutlookSurfaceStatus } from "./useOutlookSurface";
 
 /** "+2.1", "-3.5", "0.0". Null without a forecast. */
@@ -23,10 +24,13 @@ const NO_VALUE = <span className="outlook-none">–</span>;
 export function OutlookCells({
   status,
   record,
+  rules,
   changeTitle,
 }: {
   status: Exclude<OutlookSurfaceStatus, "disabled">;
   record: OutlookRecord | null;
+  /** meta.projections.confidence, absent before schemaVersion 1.3.0. */
+  rules?: MetaConfidence | null;
   changeTitle: string;
 }) {
   if (status === "loading") {
@@ -48,7 +52,10 @@ export function OutlookCells({
   const change = formatExpectedChange(expectedChange(record));
   return (
     <>
-      <td><OutlookChip record={record} /></td>
+      <td>
+        <OutlookChip record={record} />
+        <ConfidenceTag record={record} rules={rules} />
+      </td>
       <td className="outlook-change" title={change === null ? undefined : changeTitle}>
         {change ?? NO_VALUE}
       </td>

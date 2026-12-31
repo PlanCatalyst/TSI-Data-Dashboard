@@ -2,18 +2,25 @@ import type { CSSProperties } from "react";
 
 import type { MetaPayload, TimeseriesPayload } from "../../../../data/contract/types";
 import { BASKET_MIN_PRESENCE, BASKET_WINDOW_YEARS } from "../../../../data/contract/selectors";
-import { LABEL_OVERRIDES } from "../../../../content/about/methodology";
 import { SNAPSHOT_ID } from "../../../../content/about/snapshot";
 
 /** Helpers that read the published contract for the About visuals. One pass per country or indicator. */
 
 export function indicatorLabel(meta: MetaPayload, key: string): string {
-  return LABEL_OVERRIDES[key] ?? meta.indicators.find((i) => i.key === key)?.label ?? key;
+  return meta.indicators.find((i) => i.key === key)?.label ?? key;
 }
 
-/** A short label for charts and tables: cut at the first comma or bracket, capped in length. */
+/** Backtest error against a forecast of no change, in words. */
+export function errorText(v: number | null): string {
+  if (v === null) return "No checks";
+  const pct = Math.round(Math.abs(v) * 100);
+  if (pct === 0) return "Same as no change";
+  return v < 0 ? `${pct}% lower` : `${pct}% higher`;
+}
+
+/** A short label for charts and tables: cut at the first comma or bracket, capped in length. A comma inside a number stays. */
 export function shortLabel(label: string, max = 44): string {
-  const cut = label.split(/[,(]/)[0].trim();
+  const cut = label.split(/,(?!\d)|\(/)[0].trim();
   return cut.length > max ? `${cut.slice(0, max - 1).trim()}...` : cut;
 }
 

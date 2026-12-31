@@ -3,7 +3,7 @@ import type {
   MetaPayload,
   TimeseriesPayload,
 } from "./types";
-import { latestValue } from "./selectors";
+import { corePillars, groupIndicatorKeysByPillar, latestValue } from "./selectors";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Score interpretability helpers (Phase 1 — frontend only).
@@ -118,13 +118,24 @@ export type PillarScoreContext = {
   band: NeedBand | null;
   // True when the value is a client-side fallback rather than a contract value.
   estimated: boolean;
+  /** An indicator of this pillar is out of scope or incomplete for the country (contract section 3.1). */
+  hasStatus: boolean;
 };
 
+/** The indicators that count toward a pillar score. Ones marked `aggregate: false` have a card and no part in it. */
 function pillarIndicatorKeys(meta: MetaPayload, pillarKey: string): string[] {
-  return meta.indicators.filter((i) => i.pillar === pillarKey).map((i) => i.key);
+  return groupIndicatorKeysByPillar(meta)[pillarKey] ?? [];
 }
 
-// Latest year index where ANY of the pillar's indicators reported a value.
+/** The same indicators, and every subdomain of the pillar, for the coverage counts. */
+function pillarMembers(meta: MetaPayload, pillarKey: string) {
+  const keys = new Set(pillarIndicatorKeys(meta, pillarKey));
+  const inds = meta.indicators.filter((i) => keys.has(i.key));
+  const sds = meta.subdomains.filter((s) => s.pillar === pillarKey);
+  return { inds, sds };
+}
+
+// Latest year index where ANY indicator that counts toward the pillar has a value.
 function latestYearIdxWithData(
   country: CountryPayload,
   pillarKey: string,
@@ -147,10 +158,9 @@ function coverageAtYear(
   meta: MetaPayload,
   yearIdx: number,
 ): Coverage {
-  const inds = meta.indicators.filter((i) => i.pillar === pillarKey);
+  const { inds, sds } = pillarMembers(meta, pillarKey);
   const ts = timeseries[country.iso3] ?? {};
   const indicatorsWithData = inds.filter((i) => (ts[i.key]?.[yearIdx] ?? null) != null).length;
-  const sds = meta.subdomains.filter((s) => s.pillar === pillarKey);
   const subdomainsWithData = sds.filter((sd) =>
     inds.filter((i) => i.subdomain === sd.key).some((i) => (ts[i.key]?.[yearIdx] ?? null) != null),
   ).length;
@@ -171,11 +181,10 @@ function coverageAllYears(
   timeseries: TimeseriesPayload,
   meta: MetaPayload,
 ): Coverage {
-  const inds = meta.indicators.filter((i) => i.pillar === pillarKey);
+  const { inds, sds } = pillarMembers(meta, pillarKey);
   const ts = timeseries[country.iso3] ?? {};
   const hasAny = (k: string) => latestValue(ts[k]) != null;
   const indicatorsWithData = inds.filter((i) => hasAny(i.key)).length;
-  const sds = meta.subdomains.filter((s) => s.pillar === pillarKey);
   const subdomainsWithData = sds.filter((sd) =>
     inds.filter((i) => i.subdomain === sd.key).some((i) => hasAny(i.key)),
   ).length;
@@ -213,6 +222,9 @@ export function pillarScoreContext(
   timeseries: TimeseriesPayload,
   meta: MetaPayload,
 ): PillarScoreContext {
+  const hasStatus = pillarIndicatorKeys(meta, pillarKey).some(
+    (k) => (country.indicatorStatus?.[k]?.status ?? "scored") !== "scored",
+  );
   const direct = country.scores[pillarKey] ?? null;
   if (direct != null) {
     const yi = latestYearIdxWithData(country, pillarKey, timeseries, meta);
@@ -224,12 +236,13 @@ export function pillarScoreContext(
       confidence: coverage ? confidenceLevel(coverage) : null,
       band: needBand(direct),
       estimated: false,
+      hasStatus,
     };
   }
 
   const fb = fallbackPillarValue(country, pillarKey, timeseries, meta);
   if (fb == null) {
-    return { value: null, source: null, coverage: null, confidence: null, band: null, estimated: false };
+    return { value: null, source: null, coverage: null, confidence: null, band: null, estimated: false, hasStatus };
   }
   const coverage = coverageAllYears(country, pillarKey, timeseries, meta);
   return {
@@ -239,6 +252,7 @@ export function pillarScoreContext(
     confidence: confidenceLevel(coverage),
     band: needBand(fb),
     estimated: true,
+    hasStatus,
   };
 }
 
@@ -250,11 +264,19 @@ export type OverallScoreContext = {
   source: Extract<ScoreSource, "latest"> | null;
   band: NeedBand | null;
   estimated: boolean;
+  /** Labels of the core pillars whose missing score leaves the overall blank. Empty when there is an overall score, or no pillar score at all. */
+  missing: string[];
 };
 
-export function overallContext(country: CountryPayload): OverallScoreContext {
-  if (country.overall == null) return { value: null, source: null, band: null, estimated: false };
-  return { value: country.overall, source: "latest", band: needBand(country.overall), estimated: false };
+export function overallContext(country: CountryPayload, meta: MetaPayload): OverallScoreContext {
+  if (country.overall != null) {
+    return { value: country.overall, source: "latest", band: needBand(country.overall), estimated: false, missing: [] };
+  }
+  const hasScore = (key: string) => country.scores[key] != null;
+  const missing = meta.pillars.some((p) => hasScore(p.key))
+    ? corePillars(meta).filter((p) => !hasScore(p.key)).map((p) => p.label)
+    : [];
+  return { value: null, source: null, band: null, estimated: false, missing };
 }
 
 // ── Tooltip helper ───────────────────────────────────────────────────────────

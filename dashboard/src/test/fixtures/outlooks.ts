@@ -9,6 +9,7 @@
 //   NGA u5mr worsening  (70.0 -> 62.0, -8.0), last observed 2023 (horizon 4)
 import type {
   CountriesPayload,
+  MetaConfidence,
   MetaPayload,
   OutlookRecord,
   ProjectionsPayload,
@@ -72,6 +73,26 @@ export function makeMeta(overrides: Partial<MetaPayload["projections"]> = {}): M
       ind("u5mr", "Under-five mortality rate", "health", "mnch"),
     ],
   };
+}
+
+/** Confidence thresholds and results as in schemaVersion 1.3.0. */
+export const CONFIDENCE: MetaConfidence = {
+  minChance: 0.8,
+  steadyHighChance: 0.9,
+  minGainVsNoChange: 0.05,
+  maxRange: 10,
+  recentYears: 10,
+  cameTrue: {
+    yearsBefore: [3, 6, 9],
+    all: { high: { share: 0.96, checks: 4700 }, medium: { share: 0.82, checks: 950 }, low: { share: 0.68, checks: 1100 } },
+    direction: { high: { share: 0.92, checks: 500 }, medium: { share: 0.81, checks: 280 }, low: { share: 0.63, checks: 170 } },
+    steady: { high: { share: 0.97, checks: 4200 }, medium: { share: 0.83, checks: 670 }, low: { share: 0.69, checks: 930 } },
+  },
+};
+
+/** makeMeta with confidence levels. */
+export function makeConfidenceMeta(overrides: Partial<MetaPayload["projections"]> = {}): MetaPayload {
+  return { ...makeMeta({ confidence: CONFIDENCE, ...overrides }), schemaVersion: "1.3.0" };
 }
 
 export function makeDisabledMeta(): MetaPayload {
@@ -149,6 +170,33 @@ export function makeProjections(): ProjectionsPayload {
     };
   }
   return { pipelineRunId: RUN_ID, outlookYear: OUTLOOK_YEAR, series };
+}
+
+/**
+ * makeProjections with confidence levels, following the contract's rule:
+ *   KEN improving, medium (chance 71%)
+ *   TZA steady, low (chance 70%, under the threshold for Medium)
+ *   UGA worsening, low (chance 74%, range of 14 points)
+ *   NGA worsening, high
+ *   ETH uncertain, no level
+ */
+export function makeConfidenceProjections(): ProjectionsPayload {
+  const payload = makeProjections();
+  for (const record of Object.values(payload.series).flatMap((s) => Object.values(s))) {
+    record.confidence = null;
+    record.confidenceReasons = null;
+  }
+  const rate = (iso3: string, extra: Partial<OutlookRecord>) => Object.assign(payload.series[iso3].u5mr, extra);
+  rate("KEN", { confidence: "medium", confidenceReasons: ["low_chance"] });
+  rate("TZA", { confidence: "low", confidenceReasons: ["low_chance"] });
+  rate("UGA", {
+    lo: [40.0, 37.0, 33.5],
+    hi: [46.0, 46.8, 47.5],
+    confidence: "low",
+    confidenceReasons: ["low_chance", "wide_range"],
+  });
+  rate("NGA", { confidence: "high", confidenceReasons: [] });
+  return payload;
 }
 
 export function makeCountries(): CountriesPayload {

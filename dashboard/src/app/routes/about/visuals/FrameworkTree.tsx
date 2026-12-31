@@ -2,7 +2,6 @@ import { useState } from "react";
 
 import { seriesColor } from "../../../../components/scores/series-color";
 import { useDashboardData } from "../../../../state/dashboard-context";
-import { LABEL_OVERRIDES } from "../../../../content/about/methodology";
 import { ShowAsTable } from "../ShowAsTable";
 
 /**
@@ -77,7 +76,7 @@ export function FrameworkTree() {
                             {inds.map((i) => (
                               <li key={i.key} role="treeitem">
                                 {i.sdg && /^\d/.test(i.sdg) ? <span className="badge">SDG {i.sdg}</span> : null}
-                                <span>{LABEL_OVERRIDES[i.key] ?? i.label}</span>
+                                <span>{i.label}</span>
                               </li>
                             ))}
                           </ul>

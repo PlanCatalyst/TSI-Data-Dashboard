@@ -13,6 +13,7 @@ import { NeedBadge } from "../../components/scores/ScoreWithContext";
 import { regionColor, seriesColor } from "../../components/scores/series-color";
 import { TrendsPanel } from "./TrendsPanel";
 import { useReveal } from "../../hooks/useReveal";
+import { WHY_LINKS } from "../../content/about/links";
 import { EXPLORE_TABLE_FOOTNOTE, SCORE_INTERPRETATION_NOTE } from "../../content/data-notes";
 import { WhyLink } from "../../components/scores/WhyLink";
 import { Segmented } from "../../components/controls/Segmented";
@@ -281,12 +282,13 @@ export function ExplorePage() {
                         <OutlookCells
                           status={surface.status}
                           record={outlookRecord(c.iso3)}
+                          rules={meta.projections.confidence}
                           changeTitle={`Forecast change in score, ${outlookYears ?? "to the outlook year"}`}
                         />
                       )}
                       <td>
                         {(() => {
-                          const oc = overallContext(c);
+                          const oc = overallContext(c, meta);
                           return (
                             <>
                               <DomainBar val={oc.value} color="var(--n-900)" />
@@ -330,7 +332,7 @@ export function ExplorePage() {
                   {emptyPillars.length > 0 && (
                     <> {emptyPillars.map(p => p.label).join(", ")} {emptyPillars.length === 1 ? "has" : "have"} no data in this snapshot.</>
                   )}
-                  {" "}{SCORE_INTERPRETATION_NOTE} Hover any pillar score for its coverage and confidence. <WhyLink to="flat-at-100" />
+                  {" "}{SCORE_INTERPRETATION_NOTE} Hover any pillar score for its coverage. <WhyLink to={WHY_LINKS.latestYear} />
                 </p>
               );
             })()}

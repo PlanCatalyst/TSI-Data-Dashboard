@@ -30,7 +30,7 @@ export const section: SectionContent = {
       id: "n-of-m",
       heading: "The \"n of m\" badge",
       body: [
-        "In the country panel, a pillar row shows how many of its indicators have a value in the year the score comes from. A score resting on one indicator out of three can swing a lot when that one source changes, so the badge lets you judge how much weight it deserves.",
+        "In the country panel, a pillar row shows how many of its indicators have a value in the year the score comes from. A score resting on one indicator out of three can swing a lot when that one source changes, so the badge lets you judge how much weight it deserves. Some sources publish later than others, and some have no value for a country, so the count can be lower than the total.",
         "We will not hide thin scores with a minimum-coverage rule, because that would remove whole pillars for many countries. The badge is the chosen way to show coverage instead.",
       ],
     },

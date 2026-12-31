@@ -1,4 +1,5 @@
-import type { Indicator, IndicatorStatus, Pillar, Subdomain, TimeseriesPayload } from "../../data/contract/types";
+import type { CountryPayload, Indicator, Pillar, Subdomain, TimeseriesPayload } from "../../data/contract/types";
+import { indicatorStatusOf } from "../../data/contract/selectors";
 import { IndicatorTrendMini, type MiniOutlook } from "./IndicatorTrendMini";
 import { Disclosure } from "../controls/Disclosure";
 
@@ -15,8 +16,8 @@ type Props = {
   pickedIndicator?: string | null;
   /** Per-indicator outlooks keyed by indicator.key; absent when forecasts are off. */
   outlooks?: Record<string, MiniOutlook>;
-  /** Optional §3.1 status per indicator.key for this country. */
-  indicatorStatus?: Record<string, IndicatorStatus>;
+  /** Source of the §3.1 status that explains a blank indicator. */
+  country: Pick<CountryPayload, "indicatorStatus">;
 };
 
 // Collapsible row for one sub-domain. Closed view shows a small score bar; open
@@ -33,7 +34,7 @@ export function SubdomainBlock({
   defaultOpen = false,
   pickedIndicator = null,
   outlooks,
-  indicatorStatus,
+  country,
 }: Props) {
   const sdIndicators = indicators.filter((ind) => ind.subdomain === subdomain.key);
   const hasIndicators = sdIndicators.length > 0;
@@ -77,7 +78,7 @@ export function SubdomainBlock({
             color={pillar.color}
             picked={ind.key === pickedIndicator}
             outlook={outlooks?.[ind.key] ?? null}
-            status={indicatorStatus?.[ind.key] ?? null}
+            status={indicatorStatusOf(country, ind.key)}
           />
         ))}
       </div>
