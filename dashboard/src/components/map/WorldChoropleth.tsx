@@ -13,10 +13,10 @@ import { ErrorState } from "../states/ErrorState";
 // countries by numeric ISO id. Self-hosted under public/geo/ rather than
 // fetched from a CDN at runtime: a third-party CDN request is fragile inside
 // the Wix iframe (CSP / ad-blockers) and would blank the map. Served from the
-// same origin as the contract JSON. The served file is not the original: Crimea
-// and Western Sahara are redrawn to follow the United Nations. To refresh,
+// same origin as the contract JSON. The served file is not the original: five
+// disputed areas are edited, mostly to follow the United Nations. To refresh,
 // download the original and run scripts/apply-un-boundaries.mjs on it (the
-// commands are at the top of that script).
+// edits and the commands are at the top of that script).
 const WORLD_ATLAS_URL = "/geo/countries-110m.json";
 
 // Colours are design-system tokens (--map-*), applied through style() so

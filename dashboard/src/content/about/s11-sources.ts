@@ -23,7 +23,7 @@ export const section: SectionContent = {
       heading: "Credit and reuse",
       body: [
         "All the underlying data is publicly available. Reuse of the data follows each provider's own terms, linked from its card at the top of the page. Credit lines are still being confirmed with each provider.",
-        "The country shapes on the map are simplified shapes from Natural Earth, taken from the world-atlas package, with Crimea and Western Sahara drawn to follow United Nations boundaries.",
+        "The country shapes on the map are simplified shapes from Natural Earth, taken from the world-atlas package, with Crimea, Western Sahara, Cyprus and Somalia drawn to follow United Nations boundaries. Kosovo has its own shape because the World Bank reports its data separately.",
       ],
     },
     {

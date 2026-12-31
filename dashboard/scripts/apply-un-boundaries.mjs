@@ -1,5 +1,6 @@
-// Redraws two boundaries of the world atlas to follow the United Nations:
-// Crimea as part of Ukraine, and Western Sahara as one territory up to 27°40' N.
+// Edits the world atlas to follow the United Nations: Crimea is part of Ukraine,
+// Western Sahara is one territory up to 27°40' N, and Cyprus and Somalia are each
+// one shape. It also gives Kosovo's shape the id that the payload uses for Kosovo.
 //
 // The atlas is TopoJSON: neighbours share border lines ("arcs"), and a ring is a
 // list of arc indexes, where ~i means arc i read backwards. The script moves
@@ -16,6 +17,8 @@ import { feature } from "topojson-client";
 
 const OUTPUT = fileURLToPath(new URL("../public/geo/countries-110m.json", import.meta.url));
 const SIMFEROPOL = [34.1, 45.0];
+/** Kosovo has no ISO number; countries.json carries it under this id. */
+const KOSOVO_ID = "-99";
 const WESTERN_SAHARA_NORTH = 27 + 40 / 60;
 
 const [input] = process.argv.slice(2);
@@ -37,16 +40,29 @@ function sharedArc(ring, neighbour) {
   return shared[0];
 }
 
+/** Adds the area inside `ring` to a country, dropping the border between them. */
+function join(name, ring) {
+  const [outer] = country(name).arcs;
+  const border = sharedArc(ring, outer);
+  outer.splice(outer.indexOf(~border), 1, ...ringAfter(ring, border));
+}
+
 // ── Crimea: from Russia to Ukraine ───────────────────────────────────────────
 const russia = country("Russia");
-const ukraine = country("Ukraine");
 const crimea = russia.arcs.findIndex((arcs) =>
   geoContains(feature(atlas, { type: "Polygon", arcs }), SIMFEROPOL),
 );
 if (crimea < 0) throw new Error(`Russia does not contain Crimea: is ${input} an unedited atlas?`);
 const [[crimeaRing]] = russia.arcs.splice(crimea, 1);
-const isthmus = sharedArc(crimeaRing, ukraine.arcs[0]);
-ukraine.arcs[0].splice(ukraine.arcs[0].indexOf(~isthmus), 1, ...ringAfter(crimeaRing, isthmus));
+join("Ukraine", crimeaRing);
+
+// ── Cyprus and Somalia: one shape each ───────────────────────────────────────
+for (const [name, part] of [["Cyprus", "N. Cyprus"], ["Somalia", "Somaliland"]]) {
+  join(name, country(part).arcs[0]);
+  atlas.objects.countries.geometries.splice(atlas.objects.countries.geometries.indexOf(country(part)), 1);
+}
+
+country("Kosovo").id = KOSOVO_ID;
 
 // ── Western Sahara: north to 27°40' N ────────────────────────────────────────
 const sahara = country("W. Sahara");

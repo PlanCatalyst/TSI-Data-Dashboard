@@ -1,5 +1,6 @@
 // Checks the served world atlas (public/geo/countries-110m.json): United Nations
-// boundaries for Crimea and Western Sahara, and no shape lost or renumbered.
+// boundaries for Crimea, Western Sahara, Cyprus and Somalia, an id for Kosovo, and
+// no other shape lost or renumbered.
 import * as d3 from "d3";
 import * as topojson from "topojson-client";
 import type { GeometryCollection, Topology } from "topojson-specification";
@@ -16,9 +17,9 @@ const atlas = JSON.parse(atlasText) as Atlas;
 const shapes = topojson.feature(atlas, atlas.objects.countries).features;
 const payload = JSON.parse(countriesText) as CountriesPayload;
 
-/** Ids of every shape in world-atlas@2 that has one. */
+/** Ids of every shape in world-atlas@2 that has one, and -99, which the payload uses for Kosovo. */
 const SHAPE_IDS = `
-  004 008 010 012 024 031 032 036 040 044 050 051 056 064 068 070 072 076 084 090 096 100 104 108
+  -99 004 008 010 012 024 031 032 036 040 044 050 051 056 064 068 070 072 076 084 090 096 100 104 108
   112 116 120 124 140 144 148 152 156 158 170 178 180 188 191 192 196 203 204 208 214 218 222 226
   231 232 233 238 242 246 250 260 262 266 268 270 275 276 288 300 304 320 324 328 332 340 348 352
   356 360 364 368 372 376 380 384 388 392 398 400 404 408 410 414 417 418 422 426 428 430 434 440
@@ -28,10 +29,10 @@ const SHAPE_IDS = `
   854 858 860 862 887 894
 `;
 
-/** Countries in the payload that world-atlas@2 has no shape for (small islands and states, and Kosovo, whose shape has no id). */
+/** Countries in the payload that world-atlas@2 has no shape for (small islands and states). */
 const WITHOUT_SHAPE = `
   ABW AND ASM ATG BHR BMU BRB COM CPV CUW CYM DMA FRO FSM GIB GRD GUM HKG IMN KIR KNA LCA LIE MAC
-  MAF MCO MDV MHL MLT MNP MUS NRU PLW PYF SGP SMR STP SXM SYC TCA TON TUV VCT VGB VIR WSM XKX
+  MAF MCO MDV MHL MLT MNP MUS NRU PLW PYF SGP SMR STP SXM SYC TCA TON TUV VCT VGB VIR WSM
 `;
 
 const words = (s: string) => s.trim().split(/\s+/);
@@ -61,6 +62,11 @@ describe("world atlas", () => {
     ["Tifariti", [-10.5, 26.1], "W. Sahara"],
     ["Tan-Tan", [-11.0, 28.4], "Morocco"],
     ["Agadir", [-9, 30.2], "Morocco"],
+    ["Kyrenia", [33.3, 35.3], "Cyprus"],
+    ["Limassol", [33.0, 34.8], "Cyprus"],
+    ["Hargeisa", [44.06, 9.56], "Somalia"],
+    ["Baidoa", [43.65, 3.1], "Somalia"],
+    ["Pristina", [21.1, 42.6], "Kosovo"],
   ] as [string, [number, number], string][])("draws %s inside one shape", (_, point, country) => {
     expect(shapes.filter((s) => d3.geoContains(s, point)).map((s) => s.properties.name)).toEqual([country]);
   });
@@ -72,9 +78,8 @@ describe("world atlas", () => {
     expect(broken).toEqual([]);
   });
 
-  it("keeps the id of every shape", () => {
-    expect(shapes.flatMap((s) => (s.id === undefined ? [] : [String(s.id)])).sort()).toEqual(words(SHAPE_IDS));
-    expect(shapes.filter((s) => s.id === undefined).map((s) => s.properties.name)).toEqual(["N. Cyprus", "Somaliland", "Kosovo"]);
+  it("gives every shape an id, and changes none", () => {
+    expect(shapes.map((s) => String(s.id)).sort()).toEqual(words(SHAPE_IDS));
   });
 
   it("keeps a shape for every country that had one", () => {
