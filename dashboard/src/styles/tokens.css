@@ -55,7 +55,10 @@
      client before shipping (today's map direction is not documented). */
   --map-0: #E6F3FB; --map-1: #B9DCF1; --map-2: #7FBDE3; --map-3: #3F96CF;
   --map-4: #0079C1; --map-5: #005D96; --map-6: #0B3D66;
-  --map-null: #ECEFF2;  /* no data: neutral, never a band colour */
+  --map-null: #ECEFF2;  /* no score or forecast: neutral, never a band colour */
+  --map-sea: #B8C5D1;   /* behind the countries. Darker than --map-null and --map-0, so a
+                           country without a score still reads as land (1.5:1). Plain:
+                           stripes mean Uncertain. */
   --map-stroke: #FFFFFF;
 
   /* ---- Colour: outlook (indicator outlooks) ----

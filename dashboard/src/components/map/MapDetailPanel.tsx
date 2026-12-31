@@ -199,7 +199,7 @@ export function MapDetailPanel({
     );
   }
 
-  const overall = overallContext(country);
+  const overall = overallContext(country, meta);
   const observedThrough = meta.years[meta.years.length - 1];
   const firstYear = meta.years[0] ?? null;
   const bandPct = bandPercent(meta.projections.bandLevel);

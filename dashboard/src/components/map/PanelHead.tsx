@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 
-import type { NeedBand } from "../../data/contract/score-context";
+import { WHY_LINKS } from "../../content/about/links";
+import type { OverallScoreContext } from "../../data/contract/score-context";
 import { NeedBadge } from "../scores/ScoreWithContext";
+import { WhyLink } from "../scores/WhyLink";
 
 type Props = {
   eyebrow: ReactNode;
   title: string;
-  overall: { value: number | null; band: NeedBand | null; estimated: boolean };
+  overall: Pick<OverallScoreContext, "value" | "band" | "estimated" | "missing">;
   expanded: boolean;
   onToggleExpand?: () => void;
   onClose?: () => void;
@@ -14,22 +16,37 @@ type Props = {
 
 // White panel header: eyebrow (region), country name, overall score and need
 // band, then the panel chrome. Mirrors .panel-head in the design system.
+/** "Agriculture", "Agriculture and Healthcare", "Agriculture, Healthcare and Gender equality". */
+const listed = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+
 export function PanelHead({ eyebrow, title, overall, expanded, onToggleExpand, onClose }: Props) {
   return (
     <div className="panel-head" data-reveal="0">
       <div className="panel-title">
         <span className="eyebrow">{eyebrow}</span>
         <h2 className="h1">{title}</h2>
-        <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", flexWrap: "wrap" }}>
-          <span
-            className="num-lg"
-            title={overall.estimated ? "No published overall score. Mean of available pillar scores." : undefined}
-          >
-            {overall.value != null ? `${overall.estimated ? "~" : ""}${overall.value}` : "—"}
-          </span>
-          <NeedBadge band={overall.band} />
-          {overall.estimated && <span className="badge badge--incomplete">Partial</span>}
-        </div>
+        {overall.value != null ? (
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--sp-2)", flexWrap: "wrap" }}>
+            <span
+              className="num-lg"
+              title={overall.estimated ? "No published overall score. Mean of available pillar scores." : undefined}
+            >
+              {`${overall.estimated ? "~" : ""}${overall.value}`}
+            </span>
+            <NeedBadge band={overall.band} />
+            {overall.estimated && <span className="badge badge--incomplete">Partial</span>}
+          </div>
+        ) : overall.missing.length > 0 ? (
+          <div>
+            <p className="h2">No overall score</p>
+            <p className="small">
+              It needs a published score in every core pillar. Missing: {listed(overall.missing)}. <WhyLink to={WHY_LINKS.overallBlank} />
+            </p>
+          </div>
+        ) : (
+          <p className="h2">No data</p>
+        )}
       </div>
       <div className="actions">
         {onToggleExpand && (

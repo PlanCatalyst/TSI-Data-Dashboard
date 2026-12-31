@@ -433,7 +433,7 @@ export function WorldChoropleth({
             <>
               <div className="row">
                 <span>Overall</span>
-                <span className="v">{displayOverall(tooltip.country) ?? "\u2014"}</span>
+                <span className="v">{displayOverall(tooltip.country) ?? "No overall score"}</span>
               </div>
               {pillars.map((p) => (
                 <div key={p.key} className="row">

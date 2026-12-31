@@ -120,6 +120,11 @@ export function basketSeries(members: Array<Array<number | null>>, length: numbe
   });
 }
 
+/** The pillars an overall score needs. Socio-economic performance is optional (contract section 6). */
+export function corePillars(meta: MetaPayload): MetaPayload["pillars"] {
+  return meta.pillars.filter((p) => p.key !== "pri");
+}
+
 export function computePillarTimeseries(
   country: CountryPayload,
   timeseries: TimeseriesPayload,

@@ -287,7 +287,7 @@ export function ExplorePage() {
                       )}
                       <td>
                         {(() => {
-                          const oc = overallContext(c);
+                          const oc = overallContext(c, meta);
                           return (
                             <>
                               <DomainBar val={oc.value} color="var(--n-900)" />

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 import { decisionById } from "../../../../content/about";
 import { KIND_LABEL, ODDITIES, type Oddity } from "../../../../content/about/oddities";
-import { computePillarTimeseries, getCountryByIso3 } from "../../../../data/contract/selectors";
+import { computePillarTimeseries, corePillars, getCountryByIso3 } from "../../../../data/contract/selectors";
 import type { MetaPayload, TimeseriesPayload, CountriesPayload } from "../../../../data/contract/types";
 import { useDashboardData } from "../../../../state/dashboard-context";
 import { Sparkline } from "../charts";
@@ -44,7 +44,7 @@ function build(o: Oddity, meta: MetaPayload, countries: CountriesPayload, ts: Ti
       const c = getCountryByIso3(countries, v.iso3);
       if (!c) return null;
       const p = computePillarTimeseries(c, ts, meta);
-      const core = meta.pillars.filter((pl) => pl.key !== "pri");
+      const core = corePillars(meta);
       const values = Array.from({ length: n }, (_, i) => core.filter((pl) => p[pl.key][i] != null).length);
       return { values, max: core.length, kind: "bars", label: o.caption, decimals: 0 };
     }

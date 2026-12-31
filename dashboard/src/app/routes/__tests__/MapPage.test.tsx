@@ -317,3 +317,16 @@ describe("Map outlook view", () => {
     ]);
   });
 });
+
+describe("Map scores view", () => {
+  it("says No overall score in the legend and the tooltip", async () => {
+    stubFetch("ok");
+    renderWithOutlooks(<MapPage />);
+    await mapDrawn();
+    expect(within(legend()).getByText("No overall score")).toBeInTheDocument();
+    expect(within(legend()).queryByText("No data")).toBeNull();
+    fireEvent.mouseMove(pathFor("KEN"));
+    const row = document.querySelector(".map-tip .row") as HTMLElement;
+    expect(row).toHaveTextContent("OverallNo overall score");
+  });
+});

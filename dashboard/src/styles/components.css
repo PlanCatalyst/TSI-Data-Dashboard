@@ -199,7 +199,7 @@
   min-width: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--n-50);
+  background: var(--map-sea);
 }
 .map-area-wrap .map-area { position: absolute; inset: 0; }
 .map-area .country { transition: opacity var(--dur-micro) var(--ease-out); }
@@ -355,6 +355,7 @@
 .panel-head .actions { display: flex; gap: var(--sp-1); }
 .panel-title { display: grid; gap: var(--sp-1); min-width: 0; }
 .panel-title .h1 { font: var(--t-h1); color: var(--n-900); overflow-wrap: anywhere; }
+.panel-title p { margin: 0; }
 .panel-body { padding: var(--sp-4); display: grid; gap: var(--sp-6); align-content: start; }
 
 /* Score row (one per pillar) */

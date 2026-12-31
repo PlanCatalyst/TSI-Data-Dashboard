@@ -87,7 +87,10 @@
      client before shipping (today's map direction is not documented). */
   --map-0: #E6F3FB; --map-1: #B9DCF1; --map-2: #7FBDE3; --map-3: #3F96CF;
   --map-4: #0079C1; --map-5: #005D96; --map-6: #0B3D66;
-  --map-null: #ECEFF2;  /* no data: neutral, never a band colour */
+  --map-null: #ECEFF2;  /* no score or forecast: neutral, never a band colour */
+  --map-sea: #B8C5D1;   /* behind the countries. Darker than --map-null and --map-0, so a
+                           country without a score still reads as land (1.5:1). Plain:
+                           stripes mean Uncertain. */
   --map-stroke: #FFFFFF;
 
   /* ---- Colour: outlook (indicator outlooks) ----
@@ -582,9 +585,13 @@ svg:has(.is-selected) .country:not(.is-selected) { opacity: 0.2; }
 
     <div class="spec"><span class="label">Choropleth ramp (darker = higher need)</span>
       <div class="ramp" style="grid-template-columns:repeat(8,1fr)">
-        <i style="background:var(--map-0)"></i><i style="background:var(--map-1)"></i><i style="background:var(--map-2)"></i><i style="background:var(--map-3)"></i><i style="background:var(--map-4)"></i><i style="background:var(--map-5)"></i><i style="background:var(--map-6)"></i><i style="background:var(--map-null);background-image:repeating-linear-gradient(45deg,transparent 0 4px,rgba(22,32,42,.08) 4px 6px)"></i>
+        <i style="background:var(--map-0)"></i><i style="background:var(--map-1)"></i><i style="background:var(--map-2)"></i><i style="background:var(--map-3)"></i><i style="background:var(--map-4)"></i><i style="background:var(--map-5)"></i><i style="background:var(--map-6)"></i><i style="background:var(--map-null)"></i>
       </div>
-      <div class="ramp-labels"><span>Low need</span><span style="text-align:right">High need · hatched = no data</span></div>
+      <div class="ramp-labels"><span>Low need</span><span style="text-align:right">High need · grey = no overall score</span></div>
+      <div class="ramp" style="grid-template-columns:repeat(4,1fr);background:var(--map-sea);padding:var(--sp-3);gap:var(--sp-2)">
+        <i style="background:var(--map-null);border:1px solid var(--map-stroke)"></i><i style="background:var(--map-0);border:1px solid var(--map-stroke)"></i><i style="background:var(--map-3);border:1px solid var(--map-stroke)"></i><i style="background:var(--map-6);border:1px solid var(--map-stroke)"></i>
+      </div>
+      <p class="ds-note"><b>Sea.</b> <code>--map-sea</code> is plain and darker than the two lightest fills, so land without a score does not read as water.</p>
       <p class="ds-note"><b>Decision to confirm with the client:</b> the current map's direction is not documented. This ramp sends the eye to where need is highest.</p>
     </div>
   </section>
@@ -734,7 +741,7 @@ svg:has(.is-selected) .country:not(.is-selected) { opacity: 0.2; }
           <div class="row"><i style="background:var(--map-3)"></i>Moderate · 50 to 74</div>
           <div class="row"><i style="background:var(--map-5)"></i>High · 25 to 49</div>
           <div class="row"><i style="background:var(--map-6)"></i>Severe · 0 to 24</div>
-          <div class="row"><i style="background:var(--map-null)"></i>No data</div>
+          <div class="row"><i style="background:var(--map-null)"></i>No overall score</div>
         </div>
       </div>
       <div class="spec"><span class="label">Tooltip</span>

@@ -27,6 +27,8 @@ export const WHY_LINKS = {
   forecastMethod: ABOUT_FORECASTING_ANCHOR,
   /** Which test did this indicator fail? */
   forecastTest: "forecast-test",
+  /** Why is there no overall score? */
+  overallBlank: "overall-blank",
   /** Why are some years of a regional line not drawn? */
   regionalGaps: "oddity-regional-gaps",
 } as const;

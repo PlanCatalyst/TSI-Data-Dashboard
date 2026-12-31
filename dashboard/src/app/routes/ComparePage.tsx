@@ -303,7 +303,7 @@ export function ComparePage() {
                 </div>
                 <div style={{ padding: "8px 0 10px" }}>
                   {(() => {
-                    const oc = overallContext(c);
+                    const oc = overallContext(c, meta);
                     return (
                       <div style={{ display: "grid", gridTemplateColumns: "80px 1fr", alignItems: "start", gap: 6, padding: "4px 12px" }}>
                         <span style={{ fontSize: 11, color: "var(--n-600)", paddingTop: 1 }}>Overall</span>

@@ -204,7 +204,7 @@ export function MapPage() {
                 ))}
                 <div className="row">
                   <i style={{ background: "var(--map-null)" }} aria-hidden="true" />
-                  <span>No data</span>
+                  <span>No overall score</span>
                   <span />
                 </div>
               </div>

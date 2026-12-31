@@ -3,7 +3,7 @@ import type {
   MetaPayload,
   TimeseriesPayload,
 } from "./types";
-import { latestValue } from "./selectors";
+import { corePillars, latestValue } from "./selectors";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Score interpretability helpers (Phase 1 — frontend only).
@@ -250,11 +250,19 @@ export type OverallScoreContext = {
   source: Extract<ScoreSource, "latest"> | null;
   band: NeedBand | null;
   estimated: boolean;
+  /** Labels of the core pillars whose missing score leaves the overall blank. Empty when there is an overall score, or no pillar score at all. */
+  missing: string[];
 };
 
-export function overallContext(country: CountryPayload): OverallScoreContext {
-  if (country.overall == null) return { value: null, source: null, band: null, estimated: false };
-  return { value: country.overall, source: "latest", band: needBand(country.overall), estimated: false };
+export function overallContext(country: CountryPayload, meta: MetaPayload): OverallScoreContext {
+  if (country.overall != null) {
+    return { value: country.overall, source: "latest", band: needBand(country.overall), estimated: false, missing: [] };
+  }
+  const hasScore = (key: string) => country.scores[key] != null;
+  const missing = meta.pillars.some((p) => hasScore(p.key))
+    ? corePillars(meta).filter((p) => !hasScore(p.key)).map((p) => p.label)
+    : [];
+  return { value: null, source: null, band: null, estimated: false, missing };
 }
 
 // ── Tooltip helper ───────────────────────────────────────────────────────────
