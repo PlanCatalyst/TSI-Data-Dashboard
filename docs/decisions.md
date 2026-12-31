@@ -4,6 +4,12 @@ Each row is a choice about the system: what was chosen, why, the main alternativ
 look at it again. Method choices for indicator outlooks that the spec already settles (80% band,
 2-point material change) are in `docs/spec-forecasting.md` "Settled choices".
 
+## Map
+
+| Choice | Value | Reason | Alternative | Revisit when |
+|---|---|---|---|---|
+| Boundaries of disputed areas | Drawn as the United Nations does: Crimea in Ukraine, Western Sahara as one territory up to 27°40' N, and Cyprus and Somalia as one shape each. Kosovo keeps its own shape and takes the id it has in `countries.json` (-99). `dashboard/scripts/apply-un-boundaries.mjs` makes the edits on the original world-atlas file, and `world-atlas.test.ts` checks the served file | The largest source of the scores is the UN's own database, so the map uses the UN's boundaries too. The original file coloured Crimea with Russia's score and most of Western Sahara with Morocco's, and left northern Cyprus and Somaliland grey. Kosovo is separate because the World Bank reports it separately, and without an id its two domain scores could not appear | The world-atlas file unedited, which shows who controls the land; or the UN's own map files, which replace every shape to change a few | The atlas file is refreshed, or the UN changes one of these boundaries |
+
 ## Indicator outlooks (schemaVersion 1.2.0)
 
 | Choice | Value | Reason | Alternative | Revisit when |
