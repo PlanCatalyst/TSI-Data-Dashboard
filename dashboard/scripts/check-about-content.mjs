@@ -24,6 +24,7 @@ try {
   const load = (p) => server.ssrLoadModule(p);
   const idx = await load("/src/content/about/index.ts");
   const decisionsMod = await load("/src/content/about/decisions.ts");
+  const links = await load("/src/content/about/links.ts");
   const gloss = await load("/src/content/about/glossary.ts");
   const meth = await load("/src/content/about/methodology.ts");
   const snap = await load("/src/content/about/snapshot.ts");
@@ -55,14 +56,14 @@ try {
   }
   const numbers = SECTIONS.map((s) => s.number);
   if (numbers.join() !== numbers.map((_, i) => i + 1).join()) fail("section numbers are not 1..n in order");
-  const sectionIds = new Set(SECTIONS.map((s) => s.id));
+  const resolves = (id) => idx.resolveAnchor(id) !== null;
 
   // ── references ───────────────────────────────────────────────────────────
   const decisionIds = new Set(DECISIONS.map((d) => d.id));
   if (decisionIds.size !== DECISIONS.length) fail("decisions: duplicate id");
   for (const d of DECISIONS) {
     if (!["locked", "pending", "open"].includes(d.status)) fail(`decision ${d.id}: bad status ${d.status}`);
-    if (!sectionIds.has(d.section)) fail(`decision ${d.id}: unknown section ${d.section}`);
+    if (!resolves(d.section)) fail(`decision ${d.id}: unknown target ${d.section}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date)) fail(`decision ${d.id}: date must be YYYY-MM-DD`);
   }
   if (!["full", "summarised", "hidden"].includes(CANDOUR)) fail(`CANDOUR is "${CANDOUR}"`);
@@ -71,11 +72,12 @@ try {
   }
   for (const o of odd.ODDITIES) {
     if (!decisionIds.has(o.decisionId)) fail(`oddity ${o.id}: unknown decision ${o.decisionId}`);
-    if (!sectionIds.has(o.section)) fail(`oddity ${o.id}: unknown section ${o.section}`);
+    if (!resolves(o.section)) fail(`oddity ${o.id}: unknown target ${o.section}`);
   }
   for (const d of snap.AUDIT.defects) if (!decisionIds.has(d.id)) fail(`audit defect ${d.id}: unknown decision`);
   const glossIds = new Set(GLOSSARY.map((g) => g.id));
-  for (const g of GLOSSARY) if (g.section && !sectionIds.has(g.section)) fail(`glossary ${g.id}: unknown section ${g.section}`);
+  for (const g of GLOSSARY) if (g.section && !resolves(g.section)) fail(`glossary ${g.id}: unknown target ${g.section}`);
+  for (const [name, id] of Object.entries(links.WHY_LINKS)) if (!resolves(id)) fail(`dashboard link ${name}: unknown target ${id}`);
 
   // ── markup tokens in every string ────────────────────────────────────────
   const FACTS = new Set([...factsMod.BASE_FACT_KEYS, ...factsMod.FORECAST_FACT_KEYS]);
@@ -99,10 +101,9 @@ try {
   walk(meth.FAMILIES, "families");
   walk(meth.METHODOLOGY, "methodology");
 
-  const blockIds = new Set([...seen.keys()]);
   for (const [path, text] of strings) {
     for (const m of text.matchAll(/\[\[([a-z0-9-]+)(?:\|[^\]]+)?\]\]/g)) if (!glossIds.has(m[1])) fail(`${path}: unknown glossary term ${m[1]}`);
-    for (const m of text.matchAll(/\(\(([a-z0-9-]+)\|[^)]+\)\)/g)) if (!blockIds.has(m[1])) fail(`${path}: unknown section link ${m[1]}`);
+    for (const m of text.matchAll(/\(\(([a-z0-9-]+)\|[^)]+\)\)/g)) if (!resolves(m[1])) fail(`${path}: unknown link target ${m[1]}`);
     for (const m of text.matchAll(/\{([a-zA-Z]+)\}/g)) if (!FACTS.has(m[1])) fail(`${path}: unknown fact {${m[1]}}`);
 
     // Writing rules for public copy.

@@ -67,7 +67,7 @@ describe("Glossary and decisions for forecasting", () => {
   });
 
   it("records the method decisions against the forecasting section", () => {
-    const ids = DECISIONS.filter((d) => d.section === "forecasting").map((d) => d.id);
+    const ids = DECISIONS.filter((d) => resolveAnchor(d.section)?.section.id === "forecasting").map((d) => d.id);
     expect(ids).toEqual(
       expect.arrayContaining(["forecast-band-level", "forecast-material-change", "forecast-momentum-model", "forecast-publish-test"]),
     );

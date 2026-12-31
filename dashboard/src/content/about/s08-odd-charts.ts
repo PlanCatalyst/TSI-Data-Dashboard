@@ -27,7 +27,7 @@ export const section: SectionContent = {
       id: "report",
       heading: "If you see something not listed here",
       body: [
-        "A chart that looks wrong and is not on this list is worth telling us about. Every problem we have found so far has been traced, logged, and either fixed or listed in ((decisions|our choices)).",
+        "A chart that looks wrong and is not on this list is worth telling us about. ((what-it-found|What the check found)) lists the problems our independent check found, and ((decisions|our choices)) gives the rule we settled on for each.",
       ],
     },
   ],

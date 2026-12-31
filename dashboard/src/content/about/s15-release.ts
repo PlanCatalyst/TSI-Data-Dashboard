@@ -13,7 +13,7 @@ export const section: SectionContent = {
       id: "changes",
       heading: "What changed since the last update",
       body: [
-        "The list in the card above is the short version. Each change is also in ((decisions|our choices)), with the reason.",
+        "The list in the card above is the short version. The reasons for changes to a scoring or publishing rule are in ((decisions|our choices)).",
       ],
     },
     {

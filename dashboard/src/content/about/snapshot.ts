@@ -53,8 +53,8 @@ export const TB_RECORD = {
   seriesCode: "SH_TBS_INCD",
   value: 49.0,
   benchmark: 40,
-  need: 18.4,
-  published: 81.6,
+  need: 38.8,
+  published: 61.2,
 } as const;
 
 // ── Audit (section 12) ──────────────────────────────────────────────────────

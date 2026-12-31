@@ -60,8 +60,8 @@ export function stubFetchPending() {
   return fn;
 }
 
-export function renderPage(ui: ReactElement, meta: MetaPayload = makeMeta()) {
-  dashboard.current = { meta, countries: makeCountries(), timeseries: makeTimeseries(), reload: async () => {} };
+export function renderPage(ui: ReactElement, meta: MetaPayload = makeMeta(), data: Partial<DashboardValue> = {}) {
+  dashboard.current = { meta, countries: makeCountries(), timeseries: makeTimeseries(), reload: async () => {}, ...data };
   return render(
     <MemoryRouter>
       <OutlookProvider meta={meta} baseUrl="/v1">

@@ -21,6 +21,7 @@ import {
   outlooksAvailable,
 } from "../../data/contract/projections";
 import type { CountryPayload } from "../../data/contract/types";
+import { WHY_LINKS } from "../../content/about/links";
 import { SCORE_INTERPRETATION_NOTE_SHORT } from "../../content/data-notes";
 import { WhyLink } from "../../components/scores/WhyLink";
 
@@ -209,7 +210,7 @@ export function MapPage() {
               </div>
               <p className="small legend-help">Click a country to explore. Double-click to reset.</p>
               <p className="small legend-note">
-                {SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to="flat-at-100" />
+                {SCORE_INTERPRETATION_NOTE_SHORT} <WhyLink to={WHY_LINKS.latestYear} />
               </p>
             </div>
           )}

@@ -28,13 +28,15 @@ type WikiState = {
   collapseAll: () => void;
   query: string;
   setQuery: (q: string) => void;
+  /** Row of the decision log named by the route, and a key that changes on every navigation. */
+  linkedDecision: { id: string; visit: string } | null;
   activeId: string | null;
   setActiveId: (id: string | null) => void;
 };
 
 const WikiContext = createContext<WikiState | null>(null);
 
-export function WikiProvider({ children, anchor }: PropsWithChildren<{ anchor: string | undefined }>) {
+export function WikiProvider({ children, anchor, visit = "" }: PropsWithChildren<{ anchor: string | undefined; visit?: string }>) {
   const { meta, countries } = useDashboardData();
   const wide = useMediaQuery("(min-width: 1024px)", true);
 
@@ -44,7 +46,7 @@ export function WikiProvider({ children, anchor }: PropsWithChildren<{ anchor: s
   const [expanded, setExpandedMap] = useState<Record<string, boolean>>(() => {
     const target = anchor ? resolveAnchor(anchor) : null;
     // A deep link opens its section before first paint so there is nothing to animate.
-    return target ? { ...prefs.expanded, [target.section.id]: true } : prefs.expanded;
+    return target?.opensDetail ? { ...prefs.expanded, [target.section.id]: true } : prefs.expanded;
   });
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -52,6 +54,11 @@ export function WikiProvider({ children, anchor }: PropsWithChildren<{ anchor: s
   useEffect(() => {
     writeAboutPrefs({ railCollapsed, expanded });
   }, [railCollapsed, expanded]);
+
+  const linkedDecision = useMemo(() => {
+    const id = anchor ? resolveAnchor(anchor)?.decisionId : null;
+    return id ? { id, visit } : null;
+  }, [anchor, visit]);
 
   const railOpen = wide ? !railCollapsed : narrowOpen;
   const setRailOpen = useCallback(
@@ -98,10 +105,11 @@ export function WikiProvider({ children, anchor }: PropsWithChildren<{ anchor: s
       collapseAll,
       query,
       setQuery,
+      linkedDecision,
       activeId,
       setActiveId,
     }),
-    [facts, forecastsOn, wide, railOpen, setRailOpen, expanded, setExpanded, expandAll, collapseAll, query, activeId],
+    [facts, forecastsOn, wide, railOpen, setRailOpen, expanded, setExpanded, expandAll, collapseAll, query, linkedDecision, activeId],
   );
 
   return <WikiContext.Provider value={value}>{children}</WikiContext.Provider>;

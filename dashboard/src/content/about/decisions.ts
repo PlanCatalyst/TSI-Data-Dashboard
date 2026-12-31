@@ -43,7 +43,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-02"],
-    section: "choosing-the-number",
+    section: "selection-rules",
   },
   {
     id: "national-totals-only",
@@ -54,7 +54,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-11"],
-    section: "choosing-the-number",
+    section: "urban-only",
   },
   {
     id: "basket-rule",
@@ -65,7 +65,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-03"],
-    section: "pillars",
+    section: "basket",
   },
   {
     id: "regional-gaps",
@@ -76,7 +76,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-04"],
-    section: "odd-charts",
+    section: "oddity-regional-gaps",
   },
   {
     id: "indicator-count-badge",
@@ -87,7 +87,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-05"],
-    section: "pillars",
+    section: "n-of-m",
   },
   {
     id: "no-invented-scores",
@@ -98,7 +98,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-14",
     status: "locked",
     issues: ["DQ-06"],
-    section: "checks",
+    section: "validation-rules",
   },
   {
     id: "aid-needs-gdp",
@@ -109,7 +109,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-10"],
-    section: "choosing-the-number",
+    section: "aid-income",
   },
   {
     id: "aid-gdp-source",
@@ -120,7 +120,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-10"],
-    section: "missing-data",
+    section: "aid-income",
   },
   {
     id: "country-codes",
@@ -131,7 +131,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-12"],
-    section: "choosing-the-number",
+    section: "codes-and-labels",
   },
   {
     id: "survey-years",
@@ -142,7 +142,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: ["DQ-13"],
-    section: "choosing-the-number",
+    section: "codes-and-labels",
   },
   {
     id: "overall-core-pillars",
@@ -153,7 +153,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-15",
     status: "locked",
     issues: [],
-    section: "missing-data",
+    section: "overall-blank",
   },
   {
     id: "population-density",
@@ -164,7 +164,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-09-17",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-bands",
   },
   {
     id: "renewables-benchmark",
@@ -175,7 +175,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-16",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-relative",
   },
   {
     id: "contraception-benchmark",
@@ -186,7 +186,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-10-16",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-relative",
   },
   {
     id: "aid-income-basis",
@@ -197,7 +197,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: [],
-    section: "scoring",
+    section: "family-goal",
   },
   {
     id: "debt-risk-input",
@@ -208,7 +208,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-14"],
-    section: "checks",
+    section: "what-it-found",
   },
   {
     id: "lumpy-aid",
@@ -219,7 +219,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-08"],
-    section: "odd-charts",
+    section: "oddity-jagged-aid",
   },
   {
     id: "small-populations",
@@ -230,7 +230,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-03",
     status: "locked",
     issues: ["DQ-09"],
-    section: "odd-charts",
+    section: "oddity-small-country",
   },
   {
     id: "forecast-band-level",
@@ -241,7 +241,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-calibration",
   },
   {
     id: "forecast-material-change",
@@ -252,7 +252,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-labels",
   },
   {
     id: "forecast-momentum-model",
@@ -263,7 +263,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-model",
   },
   {
     id: "forecast-publish-test",
@@ -274,7 +274,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-11-27",
     status: "locked",
     issues: [],
-    section: "forecasting",
+    section: "forecast-test",
   },
   {
     id: "refresh-cycle",
@@ -285,7 +285,7 @@ export const DECISIONS: Decision[] = [
     date: "2026-07-07",
     status: "locked",
     issues: [],
-    section: "sources",
+    section: "refresh",
   },
 ];
 

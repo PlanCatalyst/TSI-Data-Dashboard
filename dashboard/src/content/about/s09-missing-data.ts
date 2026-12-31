@@ -15,10 +15,19 @@ export const section: SectionContent = {
   title: "When data is missing",
   keywords: ["missing", "blank", "null", "out of scope", "incomplete", "projection", "forecast", "gates", "coverage", "heatmap", "dash"],
   answer: [
-    "A blank can mean two things. Out of scope means the measure does not apply to that country. Incomplete data means it applies, but an input is missing, so we do not make a partial score.",
+    "Most blanks mean that the source has published no value for that country. Two kinds have their own label. Out of scope means the measure does not apply to that country. Incomplete data means it applies, but an input is missing, so we do not make a partial score.",
     "A series also has to pass five quality checks before we forecast it. A series that fails one shows that its forecast is unavailable. ((forecasting|How we forecast)) explains the method.",
   ],
   detail: [
+    {
+      id: "no-source-value",
+      heading: "No value from the source",
+      body: [
+        "Most blanks have one cause: the source has not published a value for that country and indicator. The country may not run the survey behind the measure, or may not report its figures to the source. We leave the score blank and do not estimate the value.",
+        "A blank says nothing about how well the country is doing. If the source publishes a value later, the score appears at the next update.",
+        "A pillar can also be blank when some of its indicators have values. That happens when too few of them report in the same year. See ((basket|the basket rule)).",
+      ],
+    },
     {
       id: "blank-kinds",
       heading: "Out of scope versus incomplete data",

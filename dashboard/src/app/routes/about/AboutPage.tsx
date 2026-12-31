@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import { useLocation, useParams } from "react-router-dom";
 
 import { SECTIONS, resolveAnchor } from "../../../content/about";
-import { prefersReducedMotion } from "../../../hooks/useMediaQuery";
 import { AboutSection } from "./AboutSection";
 import { Rail } from "./Rail";
 import { SourceGrid } from "./SourceGrid";
@@ -31,28 +30,62 @@ function useScrollSpy(setActive: (id: string | null) => void) {
   }, [setActive]);
 }
 
+/** How long the page may stay unchanged before a deep link stops following its target. */
+const SETTLE_MS = 4000;
+
 /**
- * Opens and scrolls to the section or subsection named by the route
- * (REQ9.2). A cold load already has the section open, so it scrolls at once;
- * from within the page it waits for the detail to finish opening.
+ * Opens and scrolls to the target named by the route (REQ9.2), then keeps it in
+ * place while the page grows. Visuals above and around the target mount as they
+ * come near the viewport, so one scroll would end at a position the target has
+ * already left. Every change to the page checks the target again and corrects
+ * the scroll only if it moved. It stops when the reader scrolls, presses a key
+ * or clicks, or when nothing has changed for SETTLE_MS.
  */
 function useDeepLink(anchor: string | undefined, locationKey: string) {
-  const { isExpanded, setExpanded } = useWiki();
+  const { setExpanded } = useWiki();
   useEffect(() => {
-    if (!anchor) return;
-    const target = resolveAnchor(anchor);
-    if (!target) return;
-    const wasOpen = isExpanded(target.section.id);
-    if (!wasOpen) setExpanded(target.section.id, true);
-    const wait = target.blockId && !wasOpen && !prefersReducedMotion() ? 700 : 60;
-    const t = window.setTimeout(() => {
-      const el = document.getElementById(target.blockId ?? target.section.id);
+    const target = anchor ? resolveAnchor(anchor) : null;
+    const page = document.querySelector<HTMLElement>(".wiki-page");
+    if (!target || !page) return;
+    if (target.opensDetail) setExpanded(target.section.id, true);
+
+    let landed: { el: HTMLElement; top: number; cutShort: boolean } | null = null;
+    let settle = 0;
+
+    const align = () => {
+      // A card or a block may not be in the page yet; its section always is.
+      const found = document.getElementById(target.targetId);
+      const el = found ?? document.getElementById(target.section.id);
       if (!el) return;
-      el.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-      const heading = target.blockId ? el : document.getElementById(`${target.section.id}-h`);
-      heading?.focus({ preventScroll: true });
-    }, wait);
-    return () => window.clearTimeout(t);
+      const moved = landed?.el !== el || Math.abs(el.getBoundingClientRect().top - landed.top) > 1;
+      if (!moved && !landed?.cutShort) return;
+      el.scrollIntoView({ block: "start", behavior: "instant" });
+      if (found && landed?.el !== found) {
+        const focusable = found === document.getElementById(target.section.id) ? document.getElementById(`${target.section.id}-h`) : (found.closest("button") ?? found);
+        focusable?.focus({ preventScroll: true });
+      }
+      const root = document.documentElement;
+      const bottom = root.scrollHeight - window.innerHeight;
+      landed = { el, top: el.getBoundingClientRect().top, cutShort: bottom > 0 && window.scrollY >= bottom - 1 };
+      window.clearTimeout(settle);
+      settle = window.setTimeout(stop, SETTLE_MS);
+    };
+
+    const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(align);
+    const mutation = new MutationObserver(align);
+    const readerActs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    const stop = () => {
+      window.clearTimeout(settle);
+      resize?.disconnect();
+      mutation.disconnect();
+      readerActs.forEach((type) => window.removeEventListener(type, stop));
+    };
+
+    align();
+    resize?.observe(page);
+    mutation.observe(page, { childList: true, subtree: true });
+    readerActs.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+    return stop;
     // Re-run on every navigation to an anchor, including the same one twice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchor, locationKey]);
@@ -81,8 +114,9 @@ function AboutInner({ anchor }: { anchor: string | undefined }) {
 
 export function AboutPage() {
   const { section } = useParams<{ section?: string }>();
+  const { key } = useLocation();
   return (
-    <WikiProvider anchor={section}>
+    <WikiProvider anchor={section} visit={key}>
       <AboutInner anchor={section} />
     </WikiProvider>
   );

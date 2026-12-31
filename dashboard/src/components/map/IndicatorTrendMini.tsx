@@ -1,5 +1,6 @@
 import type { Indicator, IndicatorStatus, OutlookRecord } from "../../data/contract/types";
 import { describeIndicatorStatus } from "../../content/data-notes";
+import { WHY_LINKS } from "../../content/about/links";
 import { WhyLink } from "../scores/WhyLink";
 import { OutlookChip } from "../scores/OutlookChip";
 import { InfoPopover } from "../controls/InfoPopover";
@@ -106,7 +107,8 @@ export function IndicatorTrendMini({ indicator, series, years, color, outlook = 
         {latest == null ? (
           <p className="ind-empty">
             {noForecast && <strong>No forecast. </strong>}
-            {statusNote ?? "This country has no data for this indicator."} <WhyLink to="blank-kinds" />
+            {statusNote ?? "This country has no data for this indicator."}{" "}
+            <WhyLink to={statusNote ? WHY_LINKS.blankKinds : WHY_LINKS.noSourceValue} />
           </p>
         ) : (
           <IndicatorChart

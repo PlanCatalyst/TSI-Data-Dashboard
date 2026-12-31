@@ -9,6 +9,7 @@ const TIP_WIDTH = 280;
  * A term with a dotted underline that shows its definition on hover, on
  * keyboard focus, and on press (touch). Escape closes it. The tip is shifted
  * left when it would run past the right edge so it never causes page scroll.
+ * "Read more" is left out where it would only lead to the section the reader is in.
  */
 export function GlossaryTerm({ id, label }: { id: string; label?: string }) {
   const entry = glossaryById(id);
@@ -18,10 +19,12 @@ export function GlossaryTerm({ id, label }: { id: string; label?: string }) {
   const [focus, setFocus] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [shift, setShift] = useState(0);
+  const [inSection, setInSection] = useState<string | null>(null);
   const open = hover || focus || pinned;
 
   useEffect(() => {
     if (!open || !ref.current) return;
+    setInSection(ref.current.closest<HTMLElement>("[data-wiki-section]")?.id ?? null);
     const rect = ref.current.getBoundingClientRect();
     const overflow = rect.left + TIP_WIDTH - (window.innerWidth - 12);
     setShift(overflow > 0 ? -overflow : 0);
@@ -67,7 +70,7 @@ export function GlossaryTerm({ id, label }: { id: string; label?: string }) {
         <span role="tooltip" id={tipId} className="gloss-tip" style={{ left: shift, width: TIP_WIDTH }}>
           <b>{entry.term}</b>
           <span>{entry.definition}</span>
-          {entry.section ? (
+          {entry.section && entry.section !== inSection ? (
             <Link to={`/about/${entry.section}`} className="gloss-more">
               Read more
             </Link>

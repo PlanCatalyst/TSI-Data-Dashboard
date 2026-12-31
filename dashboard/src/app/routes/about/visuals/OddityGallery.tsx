@@ -90,7 +90,7 @@ export function OddityGallery() {
         const yrs = meta.years;
         const nonNull = spark ? spark.values.map((val, i) => [yrs[i], val] as const).filter(([, val]) => val != null) : [];
         return (
-          <article key={o.id} className="wiki-oddity" id={`oddity-${o.id}`}>
+          <article key={o.id} className="wiki-oddity" id={`oddity-${o.id}`} tabIndex={-1}>
             <header className="wiki-oddity-head">
               <h4>{o.title}</h4>
               <span className={`chip wiki-kind wiki-kind--${o.kind}`}>{KIND_LABEL[o.kind]}</span>

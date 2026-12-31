@@ -6,6 +6,7 @@ import {
   derivationLabel,
   type PillarScoreContext,
 } from "../../data/contract/score-context";
+import { WHY_LINKS, type WhyTarget } from "../../content/about/links";
 import { NeedBadge } from "../scores/ScoreWithContext";
 import { seriesColor } from "../scores/series-color";
 import { WhyLink } from "../scores/WhyLink";
@@ -30,10 +31,18 @@ export function TrendLabel({ delta, since }: { delta: number | null; since: numb
   return <span className="trend trend--unknown">Not enough data</span>;
 }
 
+/** What the coverage line leaves unexplained, or null when every indicator has a value. */
+function coverageQuestion({ coverage, estimated }: PillarScoreContext): WhyTarget | null {
+  if (!coverage) return WHY_LINKS.noSourceValue;
+  if (estimated) return WHY_LINKS.estimatedScore;
+  return coverage.indicatorsWithData < coverage.indicatorsTotal ? WHY_LINKS.indicatorCount : null;
+}
+
 // One pillar per row: stripe, name, score, need band. Everything else lives
 // in the detail block and shows on expand (REQ2.1, REQ2.2).
 export function ScoreRow({ pillar, ctx, delta, firstYear, expanded, onToggle }: Props) {
   const detailId = `score-detail-${pillar.key}`;
+  const question = coverageQuestion(ctx);
   const incomplete = ctx.confidence === "low" && ctx.coverage;
   return (
     <>
@@ -62,7 +71,7 @@ export function ScoreRow({ pillar, ctx, delta, firstYear, expanded, onToggle }: 
           <dl>
             <dt>Coverage</dt>
             <dd>
-              {ctx.coverage ? coverageText(ctx.coverage) : "No indicators with data"} <WhyLink to="n-of-m" />
+              {ctx.coverage ? coverageText(ctx.coverage) : "No indicators with data"} {question && <WhyLink to={question} />}
             </dd>
             <dt>Latest</dt>
             <dd>{ctx.coverage?.year != null ? ctx.coverage.year : ctx.coverage ? "All years" : "—"}</dd>
@@ -79,7 +88,7 @@ export function ScoreRow({ pillar, ctx, delta, firstYear, expanded, onToggle }: 
             )}
             {ctx.confidence && (
               <>
-                <dt>Confidence</dt>
+                <dt>Coverage level</dt>
                 <dd style={{ color: confidenceMeta(ctx.confidence).color }}>{confidenceMeta(ctx.confidence).label}</dd>
               </>
             )}

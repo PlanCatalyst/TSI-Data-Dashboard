@@ -1,4 +1,6 @@
 import type { SectionContent } from "./types";
+import { visibleDecisions } from "./decisions";
+import { ODDITIES } from "./oddities";
 import { section as s01 } from "./s01-what-this-is";
 import { section as s02 } from "./s02-reading-a-score";
 import { section as s03 } from "./s03-source-to-screen";
@@ -22,13 +24,27 @@ export function sectionById(id: string): SectionContent | undefined {
   return SECTIONS.find((s) => s.id === id);
 }
 
-/** Finds the section that owns an id, which may be a section or one of its detail blocks. */
-export function resolveAnchor(id: string): { section: SectionContent; blockId: string | null } | null {
-  const direct = sectionById(id);
-  if (direct) return { section: direct, blockId: null };
-  for (const s of SECTIONS) {
-    if (s.detail.some((b) => b.id === id)) return { section: s, blockId: id };
-  }
+export type AnchorTarget = {
+  /** The section that holds the target. */
+  section: SectionContent;
+  /** Element id to scroll to. */
+  targetId: string;
+  /** True when the target is a section or a block of its detail, so "The detail" opens. */
+  opensDetail: boolean;
+  /** Set when the target is a row of the decision log, which opens too. */
+  decisionId: string | null;
+};
+
+/**
+ * Finds what an About id points to: a section, one of its detail blocks, a card
+ * in the gallery (`oddity-<id>`) or a row of the decision log (`decision-<id>`).
+ */
+export function resolveAnchor(id: string): AnchorTarget | null {
+  const inDetail = sectionById(id) ?? SECTIONS.find((s) => s.detail.some((b) => b.id === id));
+  if (inDetail) return { section: inDetail, targetId: id, opensDetail: true, decisionId: null };
+  if (ODDITIES.some((o) => id === `oddity-${o.id}`)) return { section: s08, targetId: id, opensDetail: false, decisionId: null };
+  const decision = visibleDecisions().find((d) => id === `decision-${d.id}`);
+  if (decision) return { section: s13, targetId: id, opensDetail: false, decisionId: decision.id };
   return null;
 }
 

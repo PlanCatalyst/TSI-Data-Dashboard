@@ -439,7 +439,8 @@
 .disc-icon::after { content: "+"; font-weight: 400; }
 .disc[data-open="true"] > .disc-title .disc-icon::after,
 .disc-icon[data-open="true"]::after { content: "\2212"; }
-.disc-panel { overflow: hidden; transition: height var(--dur-move) var(--ease-move); }
+/* clip, not hidden: a link into a closed panel must scroll the page, never the panel. */
+.disc-panel { overflow: clip; transition: height var(--dur-move) var(--ease-move); }
 .disc-panel[data-open="false"] { visibility: hidden; transition: height var(--dur-move) var(--ease-move), visibility 0s linear var(--dur-move); }
 .disc-inner { padding: 2px; }
 .disc--lg { border-bottom: var(--rule); }

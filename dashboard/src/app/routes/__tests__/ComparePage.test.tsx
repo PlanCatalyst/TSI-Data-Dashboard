@@ -1,8 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { CountriesPayload } from "../../../data/contract/types";
 import { DISABLED_COPY } from "../../../data/contract/projections";
-import { makeDisabledMeta, makeMeta } from "../../../test/fixtures/outlooks";
+import { makeCountries, makeDisabledMeta, makeMeta } from "../../../test/fixtures/outlooks";
 import { ComparePage } from "../ComparePage";
 import {
   renderPage,
@@ -78,7 +79,7 @@ describe("Compare outlook table", () => {
     selectCountries(["KEN"]);
     await screen.findAllByLabelText(/Improving: 71%/);
     const note = screen.getByText(/1 indicator is not forecast in this release\./);
-    expect(within(note).getByRole("link", { name: "How we test forecasts" })).toHaveAttribute("href", "/about/forecasting");
+    expect(within(note).getByRole("link", { name: "How we test forecasts" })).toHaveAttribute("href", "/about/forecast-test");
     // The line sits after the table.
     expect(outlookTable().compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -185,5 +186,24 @@ describe("Compare outlook table", () => {
     expect(screen.getByText(DISABLED_COPY)).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: /Indicator outlook/ })).toBeNull();
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("Compare trend chart without any value", () => {
+  const countriesWith = (status: "out_of_scope") =>
+    makeCountries().map((c) => (c.iso3 === "UGA" ? { ...c, indicatorStatus: { uhc: { status, missingComponents: [] } } } : c)) as CountriesPayload;
+  const why = () =>
+    within(screen.getAllByText(/Not available for the selected countries/)[0]).getByRole("link", { name: "Why?" }).getAttribute("href");
+
+  it("explains that the source has no value", () => {
+    renderPage(<ComparePage />, makeMeta(), { timeseries: {} });
+    selectCountries(["KEN", "UGA"]);
+    expect(why()).toBe("/about/no-source-value");
+  });
+
+  it("explains out of scope when a selected country has that status", () => {
+    renderPage(<ComparePage />, makeMeta(), { timeseries: {}, countries: countriesWith("out_of_scope") });
+    selectCountries(["KEN", "UGA"]);
+    expect(why()).toBe("/about/blank-kinds");
   });
 });
