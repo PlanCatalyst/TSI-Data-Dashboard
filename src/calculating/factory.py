@@ -39,8 +39,8 @@ class IndicatorScorerFactory:
             # issue #4. The source unit is PERCENT (indicators/source_series.yaml).
             "AG_LND_SUST": SimpleDirectionalScorer(),                # 2.4.1
             # 2.a.2: value must be normalized to ag-flow/GDP BEFORE scoring
-            # (done in pipeline.score_indicators, on GDP rebased to 2022
-            # dollars). GoalRatioScorer then applies 1 - ratio/0.02 against the
+            # (done in pipeline.score_indicators, on GDP rebased to the
+            # price year of the aid series). GoalRatioScorer then applies 1 - ratio/0.02 against the
             # 2%-of-GDP goal. Raw USD-millions input saturated everyone to 0;
             # see SCORING_AUDIT issue #3.
             "DC_TOF_AGRL": GoalRatioScorer(goal=0.02, below_benchmark=bb),               # 2.a.2
