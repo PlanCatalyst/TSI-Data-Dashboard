@@ -37,6 +37,15 @@ def _meta():
             "maxErrorVsNoChange": 0.1,
             "model": "arima_1_1_0",
             "calibratedRunId": RUN,
+            "confidence": {
+                "minChance": 0.8, "steadyHighChance": 0.9, "minGainVsNoChange": 0.05,
+                "maxRange": 10, "recentYears": 10,
+                "cameTrue": {
+                    "yearsBefore": [3, 6, 9],
+                    **{g: {lv: {"share": 0.8, "checks": 10} for lv in ("high", "medium", "low")}
+                       for g in ("all", "direction", "steady")},
+                },
+            },
             "indicators": {
                 "u5mr": {"status": "forecast", "hitRate": 0.79, "errorVsNoChange": -0.06,
                          "checks": 100, "failedTest": None, "trackRecord": None},
@@ -65,12 +74,16 @@ def _forecast():
         "value": [62.0, 62.7, 63.3], "lo": [60.9, 60.8, 60.6], "hi": [63.1, 64.6, 66.0],
         "p": {"better": 0.7135, "steady": 0.241, "worse": 0.0455},
         "outlook": "improving",
+        # The chance is below 80%. The other three checks pass: error 6% below
+        # no change, range 5.4 points, largest change 2.0 against 2.1.
+        "confidence": "medium", "confidenceReasons": ["low_chance"],
     }
 
 
 def _empty(status, last_year, last_value):
     return {"status": status, "lastYear": last_year, "lastValue": last_value,
-            "years": None, "value": None, "lo": None, "hi": None, "p": None, "outlook": None}
+            "years": None, "value": None, "lo": None, "hi": None, "p": None, "outlook": None,
+            "confidence": None, "confidenceReasons": None}
 
 
 def _payload():
@@ -144,6 +157,24 @@ def test_rejects_chances_that_do_not_sum_or_disagree_with_label():
     _mutate(lambda p: p["series"]["KEN"]["u5mr"]["p"].__setitem__("worse", 0.2))
     _mutate(lambda p: p["series"]["KEN"]["u5mr"].__setitem__("outlook", "steady"))
     _mutate(lambda p: p["series"]["KEN"]["u5mr"].__setitem__("outlook", "uncertain"))
+
+
+def test_rejects_confidence_that_disagrees_with_the_record():
+    _mutate(lambda p: p["series"]["KEN"]["u5mr"].__setitem__("confidence", "high"))
+    _mutate(lambda p: p["series"]["KEN"]["u5mr"].__setitem__("confidenceReasons", ["wide_range"]))
+    _mutate(lambda p: p["series"]["KEN"]["u5mr"].__setitem__("confidence", None))
+    _mutate(lambda p: p["series"]["KEN"]["u5mr"].pop("confidenceReasons"))
+    _mutate(lambda p: p["series"]["TZA"]["u5mr"].__setitem__("confidence", "low"))
+
+
+def test_confidence_follows_the_thresholds_in_meta():
+    meta = _meta()
+    meta["projections"]["confidence"]["minChance"] = 0.7
+    payload = _payload()
+    with pytest.raises(ProjectionValidationError, match="KEN/u5mr"):
+        _check(payload, meta)
+    payload["series"]["KEN"]["u5mr"].update(confidence="high", confidenceReasons=[])
+    _check(payload, meta)
 
 
 def test_rejects_held_back_inconsistent_with_meta():

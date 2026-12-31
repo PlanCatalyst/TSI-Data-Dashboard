@@ -46,7 +46,7 @@ def real(tmp_path_factory):
 
 def test_payload_size_budget(real):
     _, raw, _, _ = real
-    assert len(raw) < 1_300_000
+    assert len(raw) < 1_650_000
     assert len(gzip.compress(raw, mtime=0)) < 300_000
 
 
@@ -60,16 +60,23 @@ def test_published_indicators_have_hit_rate_in_band(real):
         assert band - tol - 1e-9 <= row.hit_rate <= band + tol + 1e-9, row.key
 
 
-def test_maternal_mortality_held_back_when_out_of_band(real):
-    _, _, meta, scorecard = real
-    row = scorecard.set_index("key").loc["mmr"]
-    entry = meta["projections"]["indicators"]["mmr"]
-    if abs(row["hit_rate"] - 0.8) > 0.05 + 1e-9:
-        assert row["decision"] == "held_back"
-        assert row["failed_test"] == "hit_rate"
-        assert entry["status"] == "held_back" and entry["failedTest"] == "hit_rate"
-    else:
-        assert row["decision"] in ("forecast", "held_back")
+def test_no_published_range_narrows_for_most_countries(real):
+    run, _, meta, scorecard = real
+    assert (scorecard.loc[scorecard["decision"] == "forecast", "narrowing_share"] <= run.settings.max_narrowing_share).all()
+    narrow = scorecard[(scorecard["narrowing_share"] > run.settings.max_narrowing_share) & scorecard["failed_test"].notna()]
+    assert set(narrow["decision"]) <= {"held_back"}
+    for row in narrow.itertuples(index=False):
+        assert meta["projections"]["indicators"][row.key]["status"] == "held_back"
+
+
+def test_higher_confidence_came_true_more_often(real):
+    _, _, meta, _ = real
+    record = meta["projections"]["confidence"]["cameTrue"]
+    for group in ("all", "direction", "steady"):
+        cells = record[group]
+        assert min(c["checks"] for c in cells.values()) >= 100
+        assert cells["high"]["share"] > cells["medium"]["share"] > cells["low"]["share"]
+    assert record["all"]["high"]["share"] >= 0.9
 
 
 def test_chances_sum_to_one_for_every_published_series(real):

@@ -1,0 +1,175 @@
+# Source text reviewed for every series the pipeline reads.
+#
+# description and units are the source's own words, copied exactly. The names
+# and units in indicators.yaml were checked against them. The clean stage
+# (src/clean/source_series.py) stops the run when a fetch differs, so a source
+# cannot change what an indicator measures while the published name stays the
+# same. When it stops: read the new text, correct indicators.yaml if the name,
+# definition or unit no longer fits, then copy the new text here.
+#
+# Files with no description (ND-GAIN, UNDP, WGI) are checked on their scale:
+# range is the lowest and highest value the series can take.
+
+series:
+
+  # UN SDG database: seriesDescription and the Units attribute
+  SH_ACS_UNHC_25:  # 3.8.1
+    source: unsdg
+    description: "Universal health coverage (UHC) service coverage index, 2025 methodology"
+    units: INDEX
+  SH_TBS_INCD:  # 3.3.2
+    source: unsdg
+    description: "Tuberculosis incidence (per 100,000 population)"
+    units: PER_100000_POP
+  SH_STA_MALR:  # 3.3.3
+    source: unsdg
+    description: "Malaria incidence per 1,000 population at risk (per 1,000 population)"
+    units: PER_1000_POP
+  SH_STA_MORT:  # 3.1.1
+    source: unsdg
+    description: "Maternal mortality ratio"
+    units: PER_100000_LIVE_BIRTHS
+  SH_DYN_MORT:  # 3.2.1
+    source: unsdg
+    description: "Under-five mortality rate, by sex (deaths per 1,000 live births)"
+    units: PER_1000_LIVE_BIRTHS
+  SH_STA_STNT:  # 2.2.1
+    source: unsdg
+    description: "Proportion of children moderately or severely stunted (%)"
+    units: PER_POP_U5
+  SN_STA_OVWGT:  # 2.2.2
+    source: unsdg
+    description: "Proportion of children moderately or severely overweight (%)"
+    units: PER_POP_U5
+  SH_STA_ANEM:  # 2.2.3
+    source: unsdg
+    description: "Proportion of women aged 15-49 years with anaemia (%)"
+    units: PERCENT
+  SH_FPL_MTMM:  # 3.7.1
+    source: unsdg
+    description: "Proportion of women of reproductive age (aged 15-49 years) who have their need for family planning satisfied with modern methods (% of women aged 15-49 years)"
+    units: PERCENT
+  SP_DYN_ADKL:  # 3.7.2
+    source: unsdg
+    description: "Adolescent birth rate (per 1,000 women aged 15-19 and 10-14 years)"
+    units: PER_1000_POP
+  SH_IHR_CAPS:  # 3.d.1
+    source: unsdg
+    description: "International Health Regulations (IHR) capacity, by type of IHR capacity (%)"
+    units: PERCENT
+  AG_PRD_FIESMS:  # 2.1.2
+    source: unsdg
+    description: "Prevalence of moderate or severe food insecurity in the population (%)"
+    units: PERCENT
+  AG_LND_SUST:  # 2.4.1
+    source: unsdg
+    description: "Proportion of agricultural area under productive and sustainable agriculture (%)"
+    units: PERCENT
+  DC_TOF_AGRL:  # 2.a.2
+    source: unsdg
+    description: "Total official flows (disbursements) for agriculture, by recipient countries (millions of constant 2024 United States dollars)"
+    units: CON_USD_M
+  SH_H2O_SAFE:  # 6.1.1
+    source: unsdg
+    description: "Proportion of population using safely managed drinking water services, by urban/rural (%)"
+    units: PERCENT
+  SH_SAN_SAFE:  # 6.2.1
+    source: unsdg
+    description: "Proportion of population using safely managed sanitation services, by urban/rural (%)"
+    units: PERCENT
+  SH_STA_WASHARI:  # 3.9.2
+    source: unsdg
+    description: "Mortality rate attributed to unsafe water, unsafe sanitation and lack of hygiene from diarrhoea, intestinal nematode infections, malnutrition and acute respiratory infections (deaths per 100,000 population)"
+    units: PER_100000_POP
+  EG_ACS_ELEC:  # 7.1.1
+    source: unsdg
+    description: "Proportion of population with access to electricity, by urban/rural (%)"
+    units: PERCENT
+  EG_EGY_CLEAN:  # 7.1.2
+    source: unsdg
+    description: "Proportion of population with primary reliance on clean fuels and technology (%)"
+    units: PERCENT
+  EG_FEC_RNEW:  # 7.2.1
+    source: unsdg
+    description: "Renewable energy share in the total final energy consumption (%)"
+    units: PERCENT
+  FB_BNK_ACCSS:  # 8.10.2
+    source: unsdg
+    description: "Proportion of adults (15 years and older) with an account at a financial institution or mobile-money-service provider, by sex (% of adults aged 15 years and older)"
+    units: PERCENT
+  SI_POV_NAHC:  # 1.2.1
+    source: unsdg
+    description: "Proportion of population living below the national poverty line (%)"
+    units: PERCENT
+
+  # World Bank API: indicator name (the unit field is empty)
+  EN.POP.DNST:
+    source: worldbank
+    description: "Population density (people per sq. km of land area)"
+  NY.GDP.MKTP.CD:
+    source: worldbank
+    description: "GDP (current US$)"
+  NY.GDP.MKTP.KD:
+    source: worldbank
+    description: "GDP (constant 2015 US$)"
+  NY.GDP.PCAP.CD:
+    source: worldbank
+    description: "GDP per capita (current US$)"
+  DT.DOD.PVLX.GN.ZS:
+    source: worldbank
+    description: "Present value of external debt (% of GNI)"
+  DT.DOD.PVLX.EX.ZS:
+    source: worldbank
+    description: "Present value of external debt (% of exports of goods, services and primary income)"
+  DT.DOD.DECT.GN.ZS:
+    source: worldbank
+    description: "External debt stocks (% of GNI)"
+  DT.DOD.DECT.EX.ZS:
+    source: worldbank
+    description: "External debt stocks (% of exports of goods, services and primary income)"
+  DT.TDS.DECT.EX.ZS:
+    source: worldbank
+    description: "Total debt service (% of exports of goods, services and primary income)"
+  DT.DOD.ALLC.ZS:
+    source: worldbank
+    description: "Concessional debt (% of total external debt)"
+
+  # UNDP Human Development Reports
+  GII_INDEX:
+    source: undp_hdr
+    range: [0, 1]
+  HDI_INDEX:
+    source: undp_hdr
+    range: [0, 1]
+  MPI_INDEX:
+    source: undp_hdr
+    range: [0, 1]
+
+  # ND-GAIN
+  ND_GAIN_VULN:
+    source: ndgain
+    range: [0, 1]
+
+  # World Bank Worldwide Governance Indicators. The EST estimates are stated as
+  # approximately -2.5 to 2.5; values on record run from -3.05 to 2.48.
+  WGI_GOVEFF:
+    source: wb_wgi
+    range: [0, 100]
+  VA.EST:
+    source: wb_wgi
+    range: [-4, 4]
+  PV.EST:
+    source: wb_wgi
+    range: [-4, 4]
+  GE.EST:
+    source: wb_wgi
+    range: [-4, 4]
+  RQ.EST:
+    source: wb_wgi
+    range: [-4, 4]
+  RL.EST:
+    source: wb_wgi
+    range: [-4, 4]
+  CC.EST:
+    source: wb_wgi
+    range: [-4, 4]

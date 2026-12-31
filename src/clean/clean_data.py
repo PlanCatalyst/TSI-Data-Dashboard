@@ -17,6 +17,7 @@ import logging
 from src.pipeline.terminal_output import clean_header, TerminalOutput
 
 from src.clean.clean_factory import DataCleanFactory
+from src.clean.source_series import check_source_text, check_value_ranges, load_reviewed_series
 
 
 class CleanData:
@@ -61,6 +62,7 @@ class CleanData:
             sys.exit(1)
 
         runtime = self.cfg["runtime"]
+        reviewed = load_reviewed_series()
         
         """ ################################################################## 
         ### UN SDG CLEANING ###
@@ -71,6 +73,7 @@ class CleanData:
         # Setup
         unsdgCleaner = self.cleanFactory.create_cleaner("unsdg")
         unsdg_raw = df["unsdg"]
+        check_source_text(unsdg_raw, "unsdg", reviewed)
 
         # Clean raw data and save in a DataFrame
         unsdg_cleaned = unsdgCleaner.clean_data(unsdg_raw)
@@ -90,6 +93,7 @@ class CleanData:
         # Setup
         wbCleaner = self.cleanFactory.create_cleaner("worldbank")
         wb_raw = df["worldbank"]
+        check_source_text(wb_raw, "worldbank", reviewed)
 
         # Clean raw data and save in a DataFrame
         wb_cleaned = wbCleaner.clean_data(wb_raw)
@@ -124,6 +128,7 @@ class CleanData:
 
         # Clean raw data and save in a DataFrame
         ndgain_cleaned = ndGainClient.clean_data(ndgain_raw)
+        check_value_ranges(ndgain_cleaned, "ndgain", reviewed)
 
         # Save cleaned CSV locally
         ndgain_csv_path = Path(runtime["interim_data"]["ndgain"])
@@ -142,6 +147,7 @@ class CleanData:
         if undp_manifest:
             undpCleaner = self.cleanFactory.create_cleaner("undp_hdr")
             undp_cleaned = undpCleaner.clean_data(undp_manifest)
+            check_value_ranges(undp_cleaned, "undp_hdr", reviewed)
             undp_path_rel = (runtime.get("interim_data") or {}).get("undp_hdr")
             if runtime["save_cleaned"] and undp_path_rel and not undp_cleaned.empty:
                 undpCleaner.save_interim(undp_cleaned, Path(undp_path_rel))
@@ -159,6 +165,7 @@ class CleanData:
         if wgi_manifest:
             wgiCleaner = self.cleanFactory.create_cleaner("wb_wgi")
             wgi_cleaned = wgiCleaner.clean_data(wgi_manifest)
+            check_value_ranges(wgi_cleaned, "wb_wgi", reviewed)
             wgi_path_rel = (runtime.get("interim_data") or {}).get("wb_wgi")
             if runtime["save_cleaned"] and wgi_path_rel and not wgi_cleaned.empty:
                 wgiCleaner.save_interim(wgi_cleaned, Path(wgi_path_rel))

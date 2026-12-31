@@ -1,4 +1,4 @@
-# Validation: indicator outlooks (schemaVersion 1.2.0)
+# Validation: indicator outlooks (schemaVersion 1.3.0)
 
 Every acceptance criterion in `docs/spec-forecasting.md`, the test that covers it, and its result.
 Python tests run with `.venv/bin/python -m pytest -q`; frontend tests with `cd dashboard && npm test`.
@@ -8,8 +8,8 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 
 | Check | Result |
 |---|---|
-| `.venv/bin/python -m pytest -q` | 221 passed with the scored CSVs in `data/`; without them, as in CI, the 4 real-data tests skip and 217 pass |
-| Real-data tests with `TSI_REAL_DATA_DIR` set | 4 passed at `calibration_min_checks: 50` and the 1,300,000-byte raw budget |
+| `.venv/bin/python -m pytest -q` | 304 passed; the 5 real-data tests skip without the scored CSVs, as in CI |
+| Real-data tests with `TSI_REAL_DATA_DIR` set | 5 passed at the 1,650,000-byte raw budget |
 | `npm test` | 16 files, 123 tests passed |
 | `npx tsc -b`, `npm run lint:tokens`, `npm run lint:components`, `npm run check:about`, `npm run build` | All pass |
 | `docker build --tag tsi-pipeline:ci .` | Pass |
@@ -22,11 +22,16 @@ Tests marked "real data" read `<TSI_REAL_DATA_DIR>/interim/validated/` and skip 
 | Method | The same series shows the shared unavailable copy in the UI | `OutlookChip.test.tsx` "shows Unavailable with the shared copy", `MapDetailPanel.test.tsx` "shows the shared unavailable line" | Pass |
 | Method | Last observation 2020 with latest year 2024 is unavailable (horizon 7 over 4) | `test_engine.py::test_last_observation_2020_is_unavailable_beyond_max_horizon` | Pass |
 | Method | A published indicator's held-out hit rate is between 75% and 85% | `tests/forecasting/test_real_data.py::test_published_indicators_have_hit_rate_in_band` (real data); rule in `test_calibration.py::test_publish_decision_rules` | Pass |
-| Method | Maternal mortality is held back when its hit rate is outside 75% to 85%, and the scorecard names the failed test | `test_real_data.py::test_maternal_mortality_held_back_when_out_of_band` (real data) | Met: the test checks the held-back branch when the hit rate is out of band. In the 2026-12-16 dry run maternal mortality is in band (80.0%) and published |
+| Method | An indicator whose range narrows for more than half of its countries is held back with `range_narrows` | `test_calibration.py::test_indicator_whose_range_narrows_is_held_back`, `test_engine.py::test_indicator_whose_range_narrows_is_held_back_for_every_country`, `test_real_data.py::test_no_published_range_narrows_for_most_countries` (real data) | Pass. Maternal mortality narrows for 194 of 194 countries; the next highest is renewable energy at 9.5% |
+| Method | A label has a confidence level and the checks it missed; an Uncertain outlook has neither | `tests/forecasting/test_confidence.py` (9 tests), `test_engine.py::test_every_labelled_forecast_has_a_confidence_level` | Pass |
+| Method | On the real inputs, High came true more often than Medium, and Medium more often than Low | `test_real_data.py::test_higher_confidence_came_true_more_often` (real data) | Pass |
+| Data | The pipeline stops when a source changes the text or units of a series, or its values leave the reviewed scale | `tests/clean/test_source_series.py` (11 tests) | Pass |
+| Data | Each indicator name and unit agrees with the source text | `tests/indicators/test_names_match_source.py` | Pass |
+| Data | Validation rejects a confidence level that disagrees with its record | `tests/projections/test_validate_payload.py::test_rejects_confidence_that_disagrees_with_the_record` | Pass |
 | Method | Re-running on the same inputs gives byte-identical probabilities | `test_engine.py::test_rerun_gives_byte_identical_probabilities`, `::test_parallel_fits_give_identical_probabilities` | Pass |
 | Method | A score pinned at 100 whose raw value rises gets a band, not `no_signal` | `test_engine.py::test_pinned_score_with_rising_raw_value_gets_a_band`, `test_quality_gates.py::test_no_signal_is_tested_on_raw_values_only` | Pass |
 | Method | Better + steady + worse = 1 within 0.001 for every published series | `test_engine.py::test_forecast_records_are_well_formed`, `test_real_data.py::test_chances_sum_to_one_for_every_published_series` (real data) | Pass |
-| Data | `projections.json` under 1.3 MB raw and 300 KB gzip on the real inputs | `test_real_data.py::test_payload_size_budget` (real data) | Met in the trial at `calibration_min_checks: 50`: 1,277,331 bytes raw, 134,804 bytes gzip |
+| Data | `projections.json` under 1.65 MB raw and 300 KB gzip on the real inputs | `test_real_data.py::test_payload_size_budget` (real data) | Pass: 1,561,935 bytes raw, 135,562 bytes gzip |
 | Data | Validation rejects `lo > value`, a forecast with a null band, an unavailable record with a value, and the upload aborts | `tests/projections/test_validate_payload.py` (12 tests), `tests/upload/test_publish_projections.py::test_invalid_projection_record_aborts_whole_upload` | Pass |
 | Data | After a run the archive folder holds the records and `scorecard.csv` | `tests/forecasting/test_stage.py::test_archive_folder_holds_records_calibration_and_scorecard`, `::test_archive_uploaded_under_private_prefix` | Pass |
 | Data | No frontend code path requests anything outside `/v1/` | `loaders.test.ts` "fetches projections.json from the same /v1 base"; invariant 1 | Pass (unit level) |
@@ -69,30 +74,44 @@ Further checks from the pipeline brief:
 | `projections.json` run id and outlook year match meta | `test_publish_projections.py::test_projections_uploaded_gzip_before_meta`, `test_pipeline.py::test_successful_run_prints_scorecard_before_completion_line` | Pass |
 | `projections.json` uploaded gzip, after timeseries and before meta | `test_publish_projections.py::test_projections_uploaded_gzip_before_meta`, `tests/upload/test_atomic_publish.py` | Pass |
 | Forecasts off publishes the disabled meta shape | `test_pipeline.py::test_run_forecasts_off_publishes_disabled_meta`, `test_publish_projections.py::test_no_forecast_publishes_disabled_meta_and_no_projections` | Pass |
-| Runtime under 10 minutes | Real-data dry run below | Met: 4 min 27 s in all on 10 CPUs (forecast stage 37.6 s, publish 222.6 s, a publish cost that predates this build) |
+| Forecast stage under 10 minutes | Real-data dry run below | Met with 4 workers (136 s). Not measured on 1 CPU |
 
 ## Real-data dry run
 
-Run `20261216T000000Z-dryrun` on commit fda888f with the committed settings (`calibration_min_checks: 50`), outlook years 2024 to 2027, 216 countries. Dry run only: no upload, `.env` not read. Output in `data/organized/outlooks-dry-run/` (gitignored).
+Run `20261230T000000Z-dryrun` with the committed settings, outlook years 2024 to 2027, 216 countries. Dry run only: no upload, `.env` not read. Output in `data/organized/outlooks-dry-run/` (gitignored).
 
 | Measure | Value |
 |---|---|
-| Forecast stage | 37.6 s (fits 36.6 s) on 10 CPUs |
-| Publish | 222.6 s (the `_filter_for_composites` loop, older than this build) |
-| Fits | 7,898, 0 failed, 413 convergence warnings |
-| Backtest checks | 15,517 |
-| Indicators published | 21 of 32 (19 of the 28 scored): uhc, tb, mal, mmr, u5mr, stunt, maln, anaem, agoda, water, sanit, elec, clean, renew, gii, ndgain, state, popdens, mspi, mspi_frag, mspi_conc |
-| Held-out hit rates of published indicators | 77.5% (maln) to 81.2% (mal); maternal mortality 80.0% |
+| Forecast stage | 136 s with 4 workers, while a second run and a test suite shared the machine. Not timed on the production container, which has 1 CPU |
+| Fits | 7,898 for the forecasts, 0 failed, 413 convergence warnings. The came-true record adds about 10,000 |
+| Indicators published | 20 of 32: uhc, tb, mal, u5mr, stunt, maln, anaem, agoda, water, sanit, elec, clean, renew, gii, ndgain, state, popdens, mspi, mspi_frag, mspi_conc |
+| Held-out hit rates of published indicators | 77.5% (maln) to 81.2% (mal) |
+| Held back on a narrowing range | mmr (194 of 194 countries) |
 | Held back on hit rate | abr 72.2% (79 checks), pov 72.4% (58), mspi_debt 92.2% (344) |
 | Held back on error vs no change | contra (4 checks, +42.1%), mspi_inc (812 checks, +17.8%) |
 | Held back on insufficient checks | ihr, food, susag, washmort, finc, mpi |
-| Records | 3,576 forecast, 2,376 held back, 960 unavailable |
-| Labels on forecast records | steady 1,798, uncertain 1,421, worsening 214, improving 143 (Uncertain 39.7%) |
-| projections.json | 1,277,333 bytes raw (budget 1,300,000), 134,799 bytes gzip (budget 300,000) |
-| meta.json | 16,687 bytes raw, 3,458 gzip |
+| Records | 3,382 forecast, 2,592 held back, 938 unavailable |
+| Labels on forecast records | steady 1,721, uncertain 1,317, worsening 209, improving 135 (Uncertain 38.9%) |
+| Improving and Worsening by confidence | High 196, Medium 96, Low 52 |
+| Steady by confidence | High 1,194, Medium 234, Low 293 |
+| projections.json | 1,561,935 bytes raw (budget 1,650,000), 135,562 bytes gzip (budget 300,000) |
+| meta.json | 17,092 bytes raw, 3,649 gzip |
 | countries.json | 91,879 bytes raw, 10,314 gzip |
 | timeseries.json | 1,271,451 bytes raw, 183,509 gzip |
 
+### How often labels came true
+
+Forecasts of the 20 published indicators repeated from 3, 6 and 9 years before the end of each series, 3 years ahead. Share of labels that were right, and the number checked.
+
+| Labels | High | Medium | Low |
+|---|---|---|---|
+| All | 95.9% (4,601) | 81.9% (921) | 68.3% (1,029) |
+| Improving and Worsening | 91.6% (502) | 81.2% (271) | 66.4% (140) |
+| Steady | 96.4% (4,099) | 82.2% (650) | 68.6% (889) |
+
+### Earlier dry runs
+
+Run `20261216T000000Z-dryrun` published 21 indicators, including maternal mortality, before the narrowing-range check.
 The first dry run (`20261214T000000Z-dryrun`, `calibration_min_checks: 200`) published 6 of 32. Each indicator has about 150 to 210 checks per horizon and each held-out half about half that, so with a minimum of 200 almost every band factor was pooled across indicators, and a pooled factor cannot fit indicators whose errors are wider or narrower than average. The trial below set the minimum to 50.
 
 ### Trial: lower `calibration_min_checks`
@@ -139,5 +158,7 @@ Run the dev server on port 5176 with the dry-run `meta.json` and `projections.js
 
 ## Not done
 
+- The forecast stage has not been timed on the production container size.
+- The frontend does not read `confidence` yet.
 - Pillar and overall outlooks (phase 2 in the spec).
 - The track record has no real value until the second refresh after release.

@@ -13,6 +13,7 @@ from src.forecasting.calibration import (
     IndicatorTest,
     calibration_factors,
     held_out_test,
+    narrowing_share,
     publish_decision,
     split_halves,
 )
@@ -97,3 +98,26 @@ def test_publish_decision_rules(settings):
     assert publish_decision(replace(ok, hit_rate=0.75), settings)[0] == "forecast"
     assert publish_decision(replace(ok, hit_rate=0.85), settings)[0] == "forecast"
     assert publish_decision(replace(ok, error_vs_no_change=0.1), settings)[0] == "forecast"
+
+
+def test_narrowing_share_compares_the_outlook_year_with_earlier_years():
+    # Widths by horizon: k * sd.
+    widening = [1.0, 1.4, 1.7]
+    k = {1: 6.2, 2: 8.4, 3: 2.2, 4: 0.7}
+    assert narrowing_share([widening, widening], k) == 1.0
+    assert narrowing_share([widening, widening], {1: 1.0, 2: 1.0, 3: 1.0, 4: 1.0}) == 0.0
+    # Narrower in the middle, widest at the outlook year: not narrowing.
+    assert narrowing_share([widening], {1: 0.5, 2: 0.3, 3: 0.6, 4: 1.0}) == 0.0
+    # One series runs to horizon 4, where its band is narrower.
+    assert narrowing_share([widening, [1.0, 1.4, 1.7, 2.0]], {1: 1.0, 2: 1.0, 3: 1.0, 4: 0.8}) == 0.5
+    assert narrowing_share([], k) is None
+
+
+def test_indicator_whose_range_narrows_is_held_back(settings):
+    ok = IndicatorTest(hit_rate=0.80, error_vs_no_change=-0.05, checks=500)
+    assert publish_decision(ok, settings, narrowing=1.0) == ("held_back", "range_narrows")
+    assert publish_decision(ok, settings, narrowing=0.51) == ("held_back", "range_narrows")
+    assert publish_decision(ok, settings, narrowing=0.5) == ("forecast", None)
+    assert publish_decision(ok, settings, narrowing=None) == ("forecast", None)
+    # The two older tests are reported first.
+    assert publish_decision(replace(ok, hit_rate=0.6), settings, narrowing=1.0) == ("held_back", "hit_rate")

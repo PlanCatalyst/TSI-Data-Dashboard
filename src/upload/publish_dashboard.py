@@ -72,7 +72,9 @@ TimeseriesPayload = dict[str, dict[str, list[Optional[float]]]]
 # 1.2.0 (2026-12-14): additive to meta.json. meta.projections carries the
 # outlook fields and per-indicator publish test (contract section 2), and
 # projections.json is the section 8 outlook object.
-CONTRACT_VERSION = "1.2.0"
+# 1.3.0 (2026-12-30): additive. confidence and confidenceReasons on every
+# outlook record, meta.projections.confidence, failedTest range_narrows.
+CONTRACT_VERSION = "1.3.0"
 PROJECTIONS_DISABLED_NOTE = "Forecasts are not available in this release."
 PUBLISH_PREFIX_DEFAULT = "v1/"
 DASHBOARD_CONTAINER_DEFAULT = "dashboard-public"
@@ -531,6 +533,7 @@ def disabled_projections_meta() -> Json:
         "maxErrorVsNoChange": None,
         "model": None,
         "calibratedRunId": None,
+        "confidence": None,
         "indicators": {},
     }
 
@@ -565,6 +568,14 @@ def build_projections_meta(run: Any) -> Json:
         "maxErrorVsNoChange": _plain_number(s.max_error_vs_no_change),
         "model": s.model,
         "calibratedRunId": run.run_id,
+        "confidence": {
+            "minChance": _plain_number(s.confidence_min_chance),
+            "steadyHighChance": _plain_number(s.confidence_steady_high_chance),
+            "minGainVsNoChange": _plain_number(s.confidence_min_gain),
+            "maxRange": _plain_number(s.confidence_max_range),
+            "recentYears": s.confidence_recent_years,
+            "cameTrue": {"yearsBefore": list(s.confidence_years_before), **run.came_true},
+        },
         "indicators": {
             key: {
                 "status": ind.status,
@@ -609,6 +620,7 @@ def build_projections(
                 "lastYear": years[last] if last is not None else None,
                 "lastValue": arr[last] if last is not None else None,
                 "years": None, "value": None, "lo": None, "hi": None, "p": None, "outlook": None,
+                "confidence": None, "confidenceReasons": None,
             }
     return {"pipelineRunId": meta["pipelineRunId"], "outlookYear": run.outlook_year, "series": series}
 

@@ -78,10 +78,10 @@ unsdg: # name must match client_factory.py
     - { code: "3.3.3", alias: "incidence_of_malaria" }
     # Maternal and child health
     - { code: "3.1.1", alias: "maternal_mortality_ratio" }
-    - { code: "3.2.1", alias: "under_5_mortality_ratio" }
+    - { code: "3.2.1", alias: "under_five_mortality_rate" }
     # Nutrition
     - { code: "2.2.1", alias: "prevalence_of_stunting" }
-    - { code: "2.2.2", alias: "prevalence_of_malnutrition" }
+    - { code: "2.2.2", alias: "prevalence_of_overweight_in_children_under_5" }
     - { code: "2.2.3", alias: "prevalence_of_anemia_in_women_aged_15_to_49_years" }
     # Reproductive health and family planning
     - { code: "3.7.1", alias: "portion_of_women_of_reproductive_age_with_family_planning_needs_met" }
@@ -99,8 +99,8 @@ unsdg: # name must match client_factory.py
     # === SOCIAL INFRASTRUCTURE ===
     # Water, sanitation, and hygiene (WASH)
     - { code: "6.1.1", alias: "proportion_of_population_using_safely_managed_drinking_water_services" }
-    - { code: "6.2.1", alias: "proportion_of_population_not_using_safely_managed_sanitation_services" }
-    - { code: "3.9.2", alias: "mortality_rate_attributable_to_household_and_ambient_air_pollution" }
+    - { code: "6.2.1", alias: "proportion_of_population_using_safely_managed_sanitation_services" }
+    - { code: "3.9.2", alias: "mortality_rate_attributed_to_unsafe_water_sanitation_and_hygiene" }
     # Off-grid power
     - { code: "7.1.1", alias: "proportion_of_population_with_access_to_electricity" }
     - { code: "7.1.2", alias: "proportion_of_population_with_primary_reliance_on_clean_fuels_and_technology" }
@@ -108,7 +108,7 @@ unsdg: # name must match client_factory.py
     # Digital financial inclusion
     - { code: "8.10.2", alias: "proportion_of_adults_15_or_older_with_account_at_a_financial_institution_or_with_a_mobile_money_service_provider" }
     # === ADDITIONAL CONSIDERATIONS ===
-    - { code: "1.2.1", alias: "proportion_of_population_below_the_international_poverty_line" }
+    - { code: "1.2.1", alias: "proportion_of_population_below_the_national_poverty_line" }
 
   # FetchHandler settings for robust autonomous retry handling
   settings:
@@ -393,3 +393,21 @@ forecast:
   # and mean absolute error no more than this much worse than "no change".
   hit_rate_tolerance: 0.05
   max_error_vs_no_change: 0.10
+  # An indicator is held back when the range at the outlook year is narrower
+  # than at an earlier forecast year for more than this share of its countries.
+  max_narrowing_share: 0.5
+  # Confidence in a label (docs/data-contract.md section 8, confidence).
+  # Improving and Worsening: High passes four checks, Medium misses one, Low
+  # misses two or more. Steady uses the chance and the range only.
+  confidence_min_chance: 0.80
+  # Steady is High from this chance, Medium from confidence_min_chance.
+  confidence_steady_high_chance: 0.90
+  # Backtest error at least this much smaller than "no change".
+  confidence_min_gain: 0.05
+  # Widest range at the outlook year, in score points.
+  confidence_max_range: 10
+  # Years before the last score searched for a change larger than the forecast.
+  confidence_recent_years: 10
+  # The came-true record repeats each forecast from this many years before the
+  # end of its series.
+  confidence_years_before: [3, 6, 9]
