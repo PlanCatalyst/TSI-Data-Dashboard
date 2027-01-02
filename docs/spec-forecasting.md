@@ -163,7 +163,7 @@ Acceptance criteria:
   full colour for High, lighter for Medium, lightest for Low. The legend is a table with a swatch and a
   country count per label and level, then rows for Uncertain and No forecast. The tooltip adds the
   level and the first missed check; the table adds the level and every missed check. At 860 px or
-  narrower the outlook legend is below the map, full width, so it does not cover the countries.
+  narrower the legend is below the map in both views, full width, so it does not cover the countries.
 - For an indicator with `rawDirection: lower_is_better`, the legend adds "Lower is better. Worsening
   means the rate is forecast to rise."
 - Without confidence levels (payloads before 1.3.0) the map keeps one colour per label.
