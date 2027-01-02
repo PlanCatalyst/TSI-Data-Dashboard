@@ -175,7 +175,7 @@ export function MapPage() {
       </div>
 
       <div className={`map-layout${panelExpanded ? " panel-expanded" : ""}`}>
-        <div className={`map-area-wrap${inOutlook ? " map-area-wrap--outlook" : ""}`}>
+        <div className="map-area-wrap">
           <WorldChoropleth
             countries={countries}
             getScore={getScore}
@@ -203,7 +203,7 @@ export function MapPage() {
               onRetry={outlooks.request}
             />
           ) : (
-            /* Legend: design system .legend, anchored inside the map area. */
+            /* Legend: design system .legend, over the map or, on narrow screens, below it. */
             <div className="legend map-legend" aria-label="Map legend">
               <span className="eyebrow">Overall index</span>
               <div className="legend-ramp">

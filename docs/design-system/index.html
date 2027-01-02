@@ -433,8 +433,9 @@ pre { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.75rem
 .legend-matrix td { padding: 0 var(--sp-1) var(--sp-1) 0; color: var(--n-600); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .legend-matrix td i { width: 14px; height: 14px; display: inline-block; vertical-align: -2px; margin-right: var(--sp-1); border: 1px solid rgba(22, 32, 42, 0.15); }
 /* IMPL: anchor inside .map-area-wrap with inset: auto auto 16px 16px;
-   never an inline minWidth. On md and below it collapses to a
-   single-line ramp under the map. */
+   never an inline minWidth. At 860px and narrower it sits below the map at
+   full width, with no border except the rule above it, and keeps its help
+   line and note. The map keeps its height. */
 
 /* ---- Tooltip ---- */
 .tip { background: var(--n-900); color: var(--n-0); padding: var(--sp-2) var(--sp-3); font: var(--t-small); box-shadow: var(--shadow-float); display: inline-grid; gap: 2px; max-width: 240px; }
