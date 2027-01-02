@@ -133,6 +133,22 @@ function zoomScaleForBounds(
   return Math.min(5, 0.55 / Math.max(bW / W, bH / H));
 }
 
+type Size = { w: number; h: number };
+
+/**
+ * The same view after the map changes size: same zoom, same place at the centre.
+ * A transform is in pixels and the projection scales with the width, so the old
+ * transform would point at another place, often outside the frame.
+ */
+function viewAfterResize(view: d3.ZoomTransform, from: Size, to: Size): d3.ZoomTransform {
+  const ratio = to.w / from.w;
+  const [cx, cy] = view.invert([from.w / 2, from.h / 2]);
+  return d3.zoomIdentity
+    .translate(to.w / 2, to.h / 2)
+    .scale(view.k)
+    .translate(-(to.w / 2 + (cx - from.w / 2) * ratio), -(to.h / 2 + (cy - from.h / 2) * ratio));
+}
+
 type CountryFeature = Feature<Geometry, { name?: string }> & { id?: string | number };
 
 // Tooltip position inside the map container. It sits on the side of the
@@ -187,7 +203,10 @@ export function WorldChoropleth({
 
   const [features, setFeatures] = useState<CountryFeature[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [size, setSize] = useState<{ w: number; h: number }>({ w: 800, h: 520 });
+  const [size, setSize] = useState<Size>({ w: 800, h: 520 });
+  const drawnSizeRef = useRef(size);
+  /** Where the current zoom animation ends; null when there is none. */
+  const zoomTargetRef = useRef<d3.ZoomTransform | null>(null);
   const [tooltip, setTooltip] = useState<Tooltip | null>(null);
 
   // Index countries by numeric id for fast lookup during draw + interaction.
@@ -277,8 +296,28 @@ export function WorldChoropleth({
     zoomRef.current = zoom;
     svg.call(zoom);
     svg.on("dblclick.zoom", null);
+
+    const drawnSize = drawnSizeRef.current;
+    if (drawnSize !== size) {
+      const view = zoomTargetRef.current ?? d3.zoomTransform(svgRef.current);
+      svg.interrupt().call(zoom.transform, viewAfterResize(view, drawnSize, size));
+      drawnSizeRef.current = size;
+    }
+
+    const animateTo = (target: d3.ZoomTransform, duration: number) => {
+      zoomTargetRef.current = target;
+      svg
+        .transition()
+        .duration(duration)
+        .ease(d3.easeCubicInOut)
+        .on("end interrupt cancel", () => {
+          // A newer animation may already have set its own target.
+          if (zoomTargetRef.current === target) zoomTargetRef.current = null;
+        })
+        .call(zoom.transform, target);
+    };
     svg.on("dblclick", () => {
-      svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
+      animateTo(d3.zoomIdentity, 500);
       onSelect(null);
     });
 
@@ -355,11 +394,7 @@ export function WorldChoropleth({
         const scale = Math.max(1.05, zoomScaleForBounds(bounds, W, H));
         const tx = W / 2 - scale * midX;
         const ty = H / 2 - scale * midY;
-        svg
-          .transition()
-          .duration(600)
-          .ease(d3.easeCubicInOut)
-          .call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+        animateTo(d3.zoomIdentity.translate(tx, ty).scale(scale), 600);
       });
 
     // Cleanup: detach zoom listeners when deps change so we don't double-bind.
