@@ -93,7 +93,7 @@ Further checks from the pipeline brief:
 | `projections.json` run id and outlook year match meta | `test_publish_projections.py::test_projections_uploaded_gzip_before_meta`, `test_pipeline.py::test_successful_run_prints_scorecard_before_completion_line` | Pass |
 | `projections.json` uploaded gzip, after timeseries and before meta | `test_publish_projections.py::test_projections_uploaded_gzip_before_meta`, `tests/upload/test_atomic_publish.py` | Pass |
 | Forecasts off publishes the disabled meta shape | `test_pipeline.py::test_run_forecasts_off_publishes_disabled_meta`, `test_publish_projections.py::test_no_forecast_publishes_disabled_meta_and_no_projections` | Pass |
-| Forecast stage under 10 minutes | Real-data dry run below | Met with 4 workers (136 s). Not measured on 1 CPU |
+| Forecast stage under 10 minutes | `test_engine.py::test_default_workers_respects_the_container_cpu_quota`, "Forecast stage on 1 CPU" below | Met in a local container with 1 CPU and 2 GB (273 s). Not run in Azure |
 
 ## Real-data dry run
 
@@ -101,7 +101,7 @@ Run `20261230T000000Z-dryrun` with the committed settings, outlook years 2024 to
 
 | Measure | Value |
 |---|---|
-| Forecast stage | 136 s with 4 workers, while a second run and a test suite shared the machine. Not timed on the production container, which has 1 CPU |
+| Forecast stage | 136 s with 4 workers, while a second run and a test suite shared the machine. Container times are under "Forecast stage on 1 CPU" |
 | Fits | 7,898 for the forecasts, 0 failed, 413 convergence warnings. The came-true record adds about 10,000 |
 | Indicators published | 20 of 32: uhc, tb, mal, u5mr, stunt, maln, anaem, agoda, water, sanit, elec, clean, renew, gii, ndgain, state, popdens, mspi, mspi_frag, mspi_conc |
 | Held-out hit rates of published indicators | 77.5% (maln) to 81.2% (mal) |
@@ -131,6 +131,23 @@ Forecasts of the 20 published indicators repeated from 3, 6 and 9 years before t
 ### Dry run with GDP in the price year of the aid series
 
 Run `20261230T180000Z-dryrun`, same inputs, `agoda` divided by GDP in 2024 dollars (DQ-16). 20 indicators published, as before. Scores and forecasts of every other indicator are identical. 106 countries change on the agriculture pillar and 61 on the overall score. 170 countries have an overall score, as before. Syria has no 2024 GDP and uses its 2022 figure carried forward. Came true: High 95.9%, Medium 82.0%, Low 67.9%.
+
+### Forecast stage on 1 CPU
+
+Measured 2026-12-31 on a 10-core Mac with `docker run --cpus=1 --memory=2g` and no network, 7,898 fits plus the came-true record. Other work was running on the Mac.
+
+| Setting | Forecast stage | Peak memory |
+|---|---|---|
+| Image as built from the `Dockerfile` (it chooses 1 worker, 1 numpy thread) | 273 s | 276 MB |
+| 1 worker, 1 numpy thread, set by hand | 252 s | 246 MB |
+| 10 workers, 1 numpy thread | 549 s | 496 MB |
+| 10 workers, default numpy threads (before the fix) | Stopped after 14 minutes, not finished | About 735 MB |
+
+1 worker with the default numpy threads was timed on 200 fits only: 120 ms a fit, against 7 ms with one thread. At that rate the stage takes over 30 minutes. The 200 results are identical with either thread setting, and the archived records are identical with 1 and 10 workers.
+
+The goal and the job's size stay as they are. An Azure CPU can be slower than the Mac's: the stage stays under 10 minutes on a CPU up to 2.2 times slower. The first job run gives the Azure time on its `forecast fits:` log line.
+
+The job costs about 0.15 USD an hour with 1 CPU and 2 GB, and about 0.30 USD with 2 CPUs and 4 GB (Azure retail prices for the job's region, 2026-12-31, before the monthly free allowance). At the 3-hour limit that is 0.45 or 0.91 USD a run.
 
 ### Earlier dry runs
 
@@ -197,6 +214,6 @@ Items 7 to 11 ran on the dry run `20261230T000000Z-dryrun` (20 indicators publis
 - With a country selected, a change of window width can leave the map empty until the page is loaded again (`WorldChoropleth.tsx`).
 - The new screens were not checked on a phone, and not every About link was checked on a full page load.
 
-- The forecast stage has not been timed on the production container size.
+- The forecast stage has been timed at the job's size in a local container only. The Azure job does not exist yet.
 - Pillar and overall outlooks (phase 2 in the spec).
 - The track record has no real value until the second refresh after release.

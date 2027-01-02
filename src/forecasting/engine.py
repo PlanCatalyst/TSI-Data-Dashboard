@@ -26,6 +26,7 @@ import os
 import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable, Iterable, Optional, Sequence
 
 import numpy as np
@@ -164,8 +165,20 @@ def _run_fits(tasks: list[tuple[list[int], list[float], int]], workers: int) -> 
         return list(pool.map(_fit_task, tasks, chunksize=chunk))
 
 
+# "<quota> <period>" in microseconds, or "max <period>" without a limit (cgroup v2).
+CPU_QUOTA_FILE = Path("/sys/fs/cgroup/cpu.max")
+
+
 def default_workers() -> int:
-    return max(1, os.cpu_count() or 1)
+    """One worker per CPU this process may use. ``os.cpu_count`` returns the
+    host's CPUs inside a container, so the container's quota is read as well."""
+    cpus = os.cpu_count() or 1
+    try:
+        quota, period = CPU_QUOTA_FILE.read_text().split()
+        cpus = min(cpus, int(quota) // int(period))
+    except (OSError, ValueError):  # no such file, or no limit set
+        pass
+    return max(1, cpus)
 
 
 # ---------------------------------------------------------------------------

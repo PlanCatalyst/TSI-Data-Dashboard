@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from src.forecasting.config import ForecastSettings
+from src.forecasting import engine
 from src.forecasting.engine import run_forecasts
 from src.pipeline.utils import project_root
 from src.projections.quality_gates import (
@@ -220,3 +221,20 @@ def test_indicator_without_any_data_is_held_back_insufficient_checks(base_run):
     assert ind.checks == 0
     assert ind.status == "held_back" and ind.failed_test == "insufficient_checks"
     assert ind.hit_rate is None and ind.error_vs_no_change is None
+
+
+@pytest.mark.parametrize("cpu_max, expected", [
+    ("100000 100000", 1),   # docker run --cpus=1
+    ("250000 100000", 2),   # 2.5 CPUs: whole workers only
+    ("50000 100000", 1),    # never below one
+    ("2000000 100000", 10), # quota above the machine
+    ("max 100000", 10),     # no quota
+    (None, 10),             # no cgroup v2 file, as on macOS
+])
+def test_default_workers_respects_the_container_cpu_quota(tmp_path, monkeypatch, cpu_max, expected):
+    quota_file = tmp_path / "cpu.max"
+    if cpu_max is not None:
+        quota_file.write_text(cpu_max + "\n")
+    monkeypatch.setattr(engine, "CPU_QUOTA_FILE", quota_file)
+    monkeypatch.setattr(engine.os, "cpu_count", lambda: 10)
+    assert engine.default_workers() == expected

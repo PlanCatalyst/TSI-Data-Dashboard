@@ -10,9 +10,13 @@ FROM python:3.11-slim
 # - PYTHONUNBUFFERED: stream pipeline logs immediately (no buffering) for ACI/log tailing.
 # - PYTHONDONTWRITEBYTECODE: skip .pyc clutter in the image layer.
 # - PIP_NO_CACHE_DIR: keep the image small.
+# - OPENBLAS_NUM_THREADS: numpy and scipy start one thread per host CPU in every process,
+#   which made each forecast fit 17 times slower in a one-CPU container. The forecast step
+#   already runs one process per CPU.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    OPENBLAS_NUM_THREADS=1
 
 WORKDIR /app
 

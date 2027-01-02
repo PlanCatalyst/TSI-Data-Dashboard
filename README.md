@@ -78,7 +78,7 @@ flowchart TD
     E --> F{"Validation gate<br/>src/validation"}
     F -- "blocking rule fails" --> X["Run fails<br/>published payloads unchanged"]
     F -- "passes" --> G["Upload validated scores<br/>src/upload/upload_validated.py"]
-    G --> H["Forecasts<br/>(off by default)"]
+    G --> H["Forecasts<br/>(on by default)"]
     H --> I["Publish v1 payloads<br/>src/upload/publish_dashboard.py"]
     I --> J["Frontend reads the new snapshot"]
 ```
@@ -86,7 +86,7 @@ flowchart TD
 A failed run never overwrites known-good output: validation blocks before anything is
 uploaded, and the publish step writes the data payloads first and `meta.json` last, so
 the frontend never picks up a half-written snapshot. `projections.json` is
-written only when forecasts are turned on.
+written when forecasts are on, which is the default, and the forecast stage succeeds.
 
 ## Stack
 

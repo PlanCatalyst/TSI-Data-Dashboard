@@ -126,3 +126,12 @@ def test_run_forecasts_off_publishes_disabled_meta(repo, capsys, monkeypatch):
     assert meta["projections"]["enabled"] is False
     assert meta["projections"]["note"] == DISABLED_NOTE
     assert lines[-1].startswith("PIPELINE RUN COMPLETE")
+
+
+def test_refresh_job_leaves_the_forecast_switch_to_settings():
+    """The job once set PIPELINE_RUN_FORECASTS=false while settings.yaml had
+    forecasts on, so a refresh would have removed them from the site."""
+    script = (project_root() / "infra/container-apps-job.sh").read_text()
+    assert "PIPELINE_RUN_FORECASTS=" not in script
+    cfg = yaml.safe_load((project_root() / "src/config/settings.yaml").read_text())
+    assert cfg["runtime"]["run_forecasts"] is True

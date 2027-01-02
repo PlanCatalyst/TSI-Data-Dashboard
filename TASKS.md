@@ -95,8 +95,8 @@ PlanCatalyst's subscription. Pipeline service principal issued at container scop
   missing `AZURE_STATIC_WEB_APPS_API_TOKEN`; secret set from `az staticwebapp secrets list`,
   rerun green. Hosted bundle verified to carry the status rendering and the production Blob
   URL. Recovery steps added to `docs/runbook-refresh.md`.
-- ~~Deploy the forecast-enabled frontend build~~ (deployed 2026-09-29), then publish
-  forecasts with `runtime.run_forecasts: true` when ready.
+- Deploy the frontend from `main`, then publish forecasts. A build from before
+  schema 1.3.0 shows an error page when it reads a payload with forecasts.
 - Mock parity pass and responsive QA at Wix iframe widths.
 - Wix embed E2E on `plancatalyst.org` once the iframe is placed.
 - Release review.
@@ -147,7 +147,7 @@ PlanCatalyst's subscription. Pipeline service principal issued at container scop
 - Scheduled pipeline: not planned. Refresh runs as a manual Container Apps
   Job instead (requirements v2, section 3). Code landed 2026-10-14; the job
   itself is created by `infra/container-apps-job.sh`, which has not been run
-  yet. Forecast publish stays manual; see `docs/runbook-refresh.md`.
+  yet. Forecasts are part of every refresh; see `docs/runbook-refresh.md`.
 - CI, dependency audits, container build verification, and CodeQL are active.
   Production dashboard deployment remains manual and environment-gated.
 - Legacy 3-level compatibility CSVs: remove once confirmed unused.
@@ -161,9 +161,9 @@ PlanCatalyst's subscription. Pipeline service principal issued at container scop
 - The UI now labels the last observed year and visually separates solid
   observed data from dashed forecasts and shaded 95% intervals.
 - Indicator outlooks replace this path (`docs/spec-forecasting.md`). Release
-  steps: run the pipeline job with `runtime.run_forecasts: true` (the
-  default), check the forecast scorecard at the end of the job log, then
-  deploy the frontend.
+  steps: deploy the frontend, run the pipeline with
+  `runtime.run_forecasts: true` (the default), then check the forecast
+  scorecard at the end of the log.
 - Outlooks cover every indicator that passes the held-out calibration test;
   the rest are held back and listed in `meta.projections.indicators`.
 

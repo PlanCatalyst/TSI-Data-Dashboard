@@ -50,6 +50,8 @@ az containerapp env create -g "$RG" -n "$CAE_NAME" -l "$LOCATION" \
   --logs-workspace-id "$LAW_ID" --logs-workspace-key "$LAW_KEY" --only-show-errors >/dev/null
 unset LAW_KEY
 
+# Forecasts follow runtime.run_forecasts in src/config/settings.yaml (on). Setting
+# PIPELINE_RUN_FORECASTS here would override that file.
 echo "3/5 job (manual trigger, managed identity, 3 hour ceiling for the slow UN SDG path)"
 az containerapp job create -g "$RG" -n "$JOB_NAME" --environment "$CAE_NAME" \
   --trigger-type Manual --replica-timeout 10800 --replica-retry-limit 0 --parallelism 1 --replica-completion-count 1 \
@@ -62,7 +64,6 @@ az containerapp job create -g "$RG" -n "$JOB_NAME" --environment "$CAE_NAME" \
     "PIPELINE_FETCH_RAW=true" \
     "PIPELINE_UPLOAD_AZURE=true" \
     "PIPELINE_PUBLISH_DASHBOARD=true" \
-    "PIPELINE_RUN_FORECASTS=false" \
   --only-show-errors >/dev/null
 PRINCIPAL_ID=$(az containerapp job show -g "$RG" -n "$JOB_NAME" --query identity.principalId -o tsv)
 

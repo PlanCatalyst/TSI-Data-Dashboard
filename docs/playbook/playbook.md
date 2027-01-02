@@ -8,9 +8,9 @@ Version draft 1, 2026-10-14. Maintainer: Thomas Llamzon.
 
 ## 1. The system on one page
 
-[Diagram: four boxes left to right. "Public data sources" (UN SDG, World Bank, UNDP, ND-GAIN) feed "The pipeline job" (runs in Azure), which writes "Three data files" into Azure Blob Storage, which the "Dashboard on plancatalyst.org" reads every time someone opens it.]
+[Diagram: four boxes left to right. "Public data sources" (UN SDG, World Bank, UNDP, ND-GAIN) feed "The pipeline job" (runs in Azure), which writes "Four data files" into Azure Blob Storage, which the "Dashboard on plancatalyst.org" reads every time someone opens it.]
 
-The dashboard does not store numbers of its own. Every time a visitor opens it, it reads three files from Azure Blob Storage. The pipeline job is the only thing that writes those files. Running the job is the refresh.
+The dashboard does not store numbers of its own. Every time a visitor opens it, it reads its data files from Azure Blob Storage. There are four: three with the scores and one with the forecasts. The pipeline job is the only thing that writes those files. Running the job is the refresh.
 
 Four sources feed the job. Three of them (UN SDG, World Bank, UNDP) are fetched automatically over the internet. One, the ND-GAIN climate index, is published by the University of Notre Dame as a ZIP file and has to be downloaded and uploaded by a person. That upload is the only manual input in the whole refresh.
 
@@ -19,7 +19,7 @@ Four sources feed the job. Three of them (UN SDG, World Bank, UNDP) are fetched 
 | Changes | Does not change |
 |---------|-----------------|
 | The ND-GAIN ZIP you upload | The dashboard itself (no code, no deploy) |
-| The numbers in the three data files | The web address of the dashboard |
+| The scores and the forecasts in the four data files | The web address of the dashboard |
 | The "Generated" date shown at the bottom of a country panel | The Wix page that embeds it |
 
 If a refresh is skipped, the dashboard keeps showing the previous numbers. Nothing breaks; it just goes stale.
@@ -60,12 +60,14 @@ In the left menu choose **Execution history**. A new row appears with status Run
 
 ### 4.5 Read the last line
 
-When the run finishes, the last line of the log is one of two things:
+When the run finishes, the last line of the log is one of three things:
 
 - `PIPELINE RUN COMPLETE: published v1 snapshot 20270415T101522Z, 193 countries` `[Screenshot 08]`
   The refresh worked. Go to step 4.6.
 - `PIPELINE RUN FAILED: ...` `[Screenshot 09]`
   The refresh did not publish. The dashboard still shows the previous numbers. Go to section 5.
+- `forecasts not published: ...`
+  The new scores were published, but the forecasts could not be worked out and the dashboard no longer shows them. You do not get an email for this. Send the maintainer the full line and the run date.
 
 A line near the top that starts `ND-GAIN source:` names the ZIP the job used. Check that it is the one you uploaded.
 
@@ -76,8 +78,9 @@ Open the dashboard in a private browser window so nothing is cached. Click three
 - The "Generated" date at the bottom of the panel is today.
 - The climate pillar shows a value, not a dash.
 - Nothing looks obviously wrong (every pillar at 0, every pillar at 100).
+- The **Outlook** button above the map can be pressed, and the map then shows forecasts.
 
-If all three pass, the refresh is done.
+If all four pass, the refresh is done.
 
 ## 5. When it fails
 
@@ -97,20 +100,23 @@ You will also receive an email when a run fails, so you do not have to watch the
 
 ## 6. Rolling back
 
-Publishing replaces the three data files in place. If a refresh completed but the numbers look wrong, the previous files can be put back:
+Publishing replaces the data files in place. If a refresh completed but the numbers look wrong, the previous files can be put back:
 
-1. Before any refresh, the maintainer keeps a dated copy of the three files. Ask for the copy from the previous refresh.
+1. Before any refresh, the maintainer keeps a dated copy of the data files. Ask for the copy from the previous refresh.
 2. Open the dashboard storage account, **Containers**, the public payload container (`publish.dashboard_container_name` in `src/config/settings.yaml`), folder **v1**.
-3. Upload `countries.json` and `timeseries.json` first, ticking **Overwrite if files already exist**.
+3. Upload `countries.json` and `timeseries.json` first, and `projections.json` (the forecasts) if the copy has one, ticking **Overwrite if files already exist**.
 4. Upload `meta.json` last. `[Screenshot 11]` The dashboard reads it on the next page load.
 
 The order matters: `meta.json` is the file that tells the dashboard a snapshot is ready.
+
+If the maintainer also has to put back an older version of the dashboard itself, put the data files back first. An older dashboard can show an error page when it reads data with forecasts.
 
 ## 7. Glossary
 
 - **Pillar.** One of the seven themes on the dashboard (Healthcare, Agriculture, and so on). Each pillar score is an average of its indicators.
 - **Indicator.** A single measured series from a source, such as under-five mortality. There are 28.
-- **Snapshot.** One complete set of the three data files, stamped with a run id and a generated date.
+- **Snapshot.** One complete set of the data files, stamped with a run id and a generated date.
+- **Forecast (outlook).** Where an indicator is expected to be about three years after the latest data. Every refresh works the forecasts out again. Some indicators have none, because their forecasts did not pass the accuracy test.
 - **Need band.** The label next to a score: low, moderate, high or severe need. Higher scores mean lower need.
 - **Benchmark.** The PlanCatalyst reference value each indicator is compared against. A country already better than the benchmark shows the top score for that indicator.
 - **Run id.** The timestamp in the completion line, for example `20270415T101522Z`. Quote it when asking for help.
