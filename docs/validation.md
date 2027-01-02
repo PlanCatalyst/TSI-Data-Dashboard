@@ -194,7 +194,6 @@ Items 7 to 11 ran on the dry run `20261230T000000Z-dryrun` (20 indicators publis
 
 ## Not done
 
-- With a country selected, a change of window width can leave the map empty until the page is loaded again (`WorldChoropleth.tsx`).
 - The new screens were not checked on a phone, and not every About link was checked on a full page load.
 
 - The forecast stage has not been timed on the production container size.
